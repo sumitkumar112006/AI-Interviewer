@@ -3,7 +3,51 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Menu, Mic, MicOff, Moon, Play, RefreshCw, Send, Sun, X } from 'lucide-react';
 import Footer from '../../Footer/components/Footer';
 import SpiterBotton from '@/components/SpiterBotton';
+import { WarpCarousel } from '@/components/ui/warp-carousel';
 import '../landing.scss';
+
+const RESUME_REFERENCE_CARDS = [
+  {
+    title: 'Awesome CV',
+    value: '01',
+    footer: 'Executive · LaTeX Precision',
+    image: '/resumes/Awesome-CV.png',
+    glow: '#8067d5',
+    accent: '#a78bfa'
+  },
+  {
+    title: 'Developer CV',
+    value: '02',
+    footer: 'Full-Stack · Clean Hierarchy',
+    image: '/resumes/Developer CV.png',
+    glow: '#6347bc',
+    accent: '#c4b5fd'
+  },
+  {
+    title: 'Header Banner',
+    value: '03',
+    footer: 'Two-Column · Senior Impact',
+    image: '/resumes/Header Banner Two-Column.png',
+    glow: '#7359ca',
+    accent: '#9d86ec'
+  },
+  {
+    title: "Jake's Resume",
+    value: '04',
+    footer: 'ATS Gold Standard · SWE',
+    image: "/resumes/Jake's Resume.png",
+    glow: '#5b6ee1',
+    accent: '#93c5fd'
+  },
+  {
+    title: 'Timeline CV',
+    value: '05',
+    footer: 'Chronological · Career Arc',
+    image: '/resumes/Timeline.png',
+    glow: '#8b5cf6',
+    accent: '#ddd6fe'
+  }
+];
 
 const PRACTICE_ROLES = {
   fullstack: {
@@ -80,6 +124,7 @@ export default function LandingPage() {
   const [speechMessage, setSpeechMessage] = useState('');
   const [openFaq, setOpenFaq] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeResumeIdx, setActiveResumeIdx] = useState(0);
   const recognitionRef = useRef(null);
   const pageRef = useReveal();
   const currentRole = PRACTICE_ROLES[roleKey];
@@ -243,6 +288,47 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="stage-note stage-note-bottom">A space to think clearly.</div>
+          </div>
+        </section>
+
+        <section className="resume-warp-section" aria-labelledby="resume-showcase-title">
+          <div className="resume-warp-header" data-reveal>
+            <div className="section-heading">
+              <p className="eyebrow">ATS-tested resume benchmarks</p>
+              <h2 id="resume-showcase-title">Five proven structures,<br /><em>ready to adapt.</em></h2>
+            </div>
+            <p className="resume-warp-lede">Drag, click the edges, or pick a reference below to inspect real engineering resume layouts built into the KIVI studio.</p>
+          </div>
+
+          <div className="resume-warp-stage" data-reveal>
+            <WarpCarousel
+              cards={RESUME_REFERENCE_CARDS}
+              index={activeResumeIdx}
+              onIndexChange={setActiveResumeIdx}
+              step={1}
+              interval={3.4}
+              background={theme === 'light' ? '#f8f8fb' : '#0f0d17'}
+              warp={1}
+              ariaLabel="Resume template references"
+              className="resume-warp-canvas"
+              style={{ minHeight: 300, aspectRatio: 'auto' }}
+            />
+          </div>
+
+          <div className="resume-warp-pills" role="tablist" aria-label="Select resume reference" data-reveal>
+            {RESUME_REFERENCE_CARDS.map((item, idx) => (
+              <button
+                key={item.title}
+                type="button"
+                role="tab"
+                aria-selected={activeResumeIdx === idx}
+                className={activeResumeIdx === idx ? 'warp-pill active' : 'warp-pill'}
+                onClick={() => setActiveResumeIdx(idx)}
+              >
+                <span className="warp-pill-idx">{item.value}</span>
+                <span>{item.title}</span>
+              </button>
+            ))}
           </div>
         </section>
 

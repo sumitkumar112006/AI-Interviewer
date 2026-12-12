@@ -750,6 +750,93 @@
   }
 
   /* ========================================================================
+     2B. Resume Benchmarks Warp Carousel (Directly after Hero)
+     ======================================================================== */
+  .resume-warp-section {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 8px 46px 46px;
+  }
+
+  .resume-warp-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px;
+    margin-bottom: 18px;
+
+    .section-heading {
+      flex: 1 1 auto;
+    }
+
+    .resume-warp-lede {
+      margin: 0;
+      max-width: 390px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+  }
+
+  .resume-warp-stage {
+    width: 100%;
+    height: 500px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--canvas);
+    overflow: hidden;
+    box-shadow: var(--card-shadow);
+  }
+
+  .resume-warp-canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .resume-warp-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .warp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-sub);
+    font-size: 12px;
+    font-weight: 600;
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+
+    .warp-pill-idx {
+      font-family: 'Manrope', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--violet);
+    }
+
+    &:hover {
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+
+    &.active {
+      border-color: var(--violet);
+      background: var(--surface-tint);
+      color: var(--ink-heading);
+      box-shadow: 0 4px 14px rgba(115, 89, 202, 0.16);
+    }
+  }
+
+  /* ========================================================================
      3. Proof Strip (3 Crisp SaaS Cards)
      ======================================================================== */
   .proof-strip {
@@ -1718,6 +1805,7 @@
   @media (max-width: 1050px) {
     .editorial-header-inner,
     .editorial-hero,
+    .resume-warp-section,
     .proof-strip,
     .workspace-intro,
     .workspace-visual,
@@ -1740,6 +1828,16 @@
       max-width: 620px;
       width: 100%;
       margin: 0 auto;
+    }
+
+    .resume-warp-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .resume-warp-stage {
+      height: 440px;
     }
   }
 
@@ -1802,6 +1900,7 @@
     }
 
     .editorial-hero,
+    .resume-warp-section,
     .proof-strip,
     .workspace-intro,
     .workspace-visual,
@@ -1819,6 +1918,26 @@
       padding-top: 28px;
       padding-bottom: 32px;
       gap: 28px;
+    }
+
+    .resume-warp-section {
+      padding-top: 4px;
+      padding-bottom: 28px;
+    }
+
+    .resume-warp-stage {
+      height: 320px;
+      border-radius: 12px;
+    }
+
+    .resume-warp-pills {
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .warp-pill {
+      padding: 6px 10px;
+      font-size: 11px;
     }
 
     .hero-copy h1 {
