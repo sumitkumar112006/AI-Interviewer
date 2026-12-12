@@ -324,6 +324,35 @@ const ResumeEditor = forwardRef(function ResumeEditor(
     const [lastTextColor, setLastTextColor] = useState('#1e293b')
     const [lastHighlightColor, setLastHighlightColor] = useState('#fef08a')
 
+    // ── Responsive A4 Scale (fits 794px sheet cleanly on phone/tablet without zooming toolbar) ──
+    const canvasWrapRef = useRef(null)
+    const [pageScale, setPageScale] = useState(1)
+
+    useEffect(() => {
+        const wrap = canvasWrapRef.current
+        if (!wrap) return
+
+        const updateScale = () => {
+            const cs = window.getComputedStyle(wrap)
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+            const available = wrap.clientWidth - padX
+            if (available > 0 && available < 794) {
+                setPageScale(Math.max(0.32, Math.floor((available / 794) * 1000) / 1000))
+            } else {
+                setPageScale(1)
+            }
+        }
+
+        updateScale()
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScale) : null
+        if (ro) ro.observe(wrap)
+        window.addEventListener('resize', updateScale, { passive: true })
+        return () => {
+            if (ro) ro.disconnect()
+            window.removeEventListener('resize', updateScale)
+        }
+    }, [])
+
     // ── Active AI Diff State ──────────────────────────────────────────────────
     const [activeDiff, setActiveDiff] = useState(null)
     const [diffPillPos, setDiffPillPos] = useState(null)
@@ -543,17 +572,18 @@ const ResumeEditor = forwardRef(function ResumeEditor(
         if (targetNode) {
             const pageRect = pageEl.getBoundingClientRect()
             const nodeRect = targetNode.getBoundingClientRect()
+            const scale = pageScale || 1
 
-            // Position directly above the changed text
-            let top = (nodeRect.top - pageRect.top) - 30
+            // Position directly above the changed text (convert screen coords to unzoomed page coords)
+            let top = ((nodeRect.top - pageRect.top) / scale) - 30
             if (top < 6) {
-                top = (nodeRect.bottom - pageRect.top) + 6
+                top = ((nodeRect.bottom - pageRect.top) / scale) + 6
             }
-            let left = Math.max(10, Math.min(pageRect.width - 65, (nodeRect.left - pageRect.left)))
+            let left = Math.max(10, Math.min((pageRect.width / scale) - 65, (nodeRect.left - pageRect.left) / scale))
 
             setDiffPillPos({ top, left })
         }
-    }, [activeDiff])
+    }, [activeDiff, pageScale])
 
     useEffect(() => {
         if (!activeDiff) {
@@ -1764,8 +1794,12 @@ const ResumeEditor = forwardRef(function ResumeEditor(
             )}
 
             {/* ── A4 Editor Canvas ── */}
-            <div className="tiptap-canvas-wrap" id="print-root">
-                <div className="tiptap-a4-page" ref={pageRef} style={{ position: 'relative' }}>
+            <div className="tiptap-canvas-wrap" id="print-root" ref={canvasWrapRef}>
+                <div
+                    className="tiptap-a4-page"
+                    ref={pageRef}
+                    style={{ position: 'relative', zoom: pageScale }}
+                >
                     {/* In-Place Contextual Diff Action Pill (Only where changes are applied) */}
                     {activeDiff && diffPillPos && (
                         <div

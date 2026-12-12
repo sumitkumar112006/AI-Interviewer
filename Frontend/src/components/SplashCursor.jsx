@@ -25,13 +25,13 @@ export default function SplashCursor() {
         const CONFIG = {
             SIM_RESOLUTION: 128,
             DYE_RESOLUTION: isMobile ? 512 : 768,
-            DENSITY_DISSIPATION: 2.2,
-            VELOCITY_DISSIPATION: 0.7,
+            DENSITY_DISSIPATION: 2.0,
+            VELOCITY_DISSIPATION: 0.8,
             PRESSURE: 0.1,
             PRESSURE_ITERATIONS: 12,
-            CURL: 1.8,
-            SPLAT_RADIUS: 0.07,
-            SPLAT_FORCE: 1400,
+            CURL: 2.0,
+            SPLAT_RADIUS: 0.14,
+            SPLAT_FORCE: 2200,
             TRANSPARENT: true
         };
 
@@ -44,7 +44,7 @@ export default function SplashCursor() {
 
         function generateBlueColor() {
             const shade = BLUE_SHADES[Math.floor(Math.random() * BLUE_SHADES.length)];
-            const intensity = 0.15;
+            const intensity = 0.28;
             return {
                 r: shade.r * intensity,
                 g: shade.g * intensity,
@@ -421,13 +421,15 @@ export default function SplashCursor() {
             if (pointer.moved) {
                 pointer.moved = false;
                 const dist = Math.hypot(pointer.dx, pointer.dy);
-                const steps = Math.min(Math.max(Math.round(dist * 60), 1), 4);
+                const steps = Math.min(Math.max(Math.round(dist * 70), 1), 5);
                 for (let i = 1; i <= steps; i++) {
                     const t = i / steps;
                     const sx = pointer.prevX + (pointer.x - pointer.prevX) * t;
                     const sy = pointer.prevY + (pointer.y - pointer.prevY) * t;
                     splat(sx, sy, (pointer.dx * CONFIG.SPLAT_FORCE) / steps, (pointer.dy * CONFIG.SPLAT_FORCE) / steps, pointer.color);
                 }
+                pointer.prevX = pointer.x;
+                pointer.prevY = pointer.y;
             }
 
             // 1. Curl calculation
@@ -524,9 +526,6 @@ export default function SplashCursor() {
             let dx = x - pointer.prevX;
             let dy = y - pointer.prevY;
 
-            pointer.prevX = x;
-            pointer.prevY = y;
-
             const aspect = window.innerWidth / window.innerHeight;
             if (aspect > 1.0) {
                 dx *= aspect;
@@ -536,8 +535,9 @@ export default function SplashCursor() {
             pointer.y = y;
             pointer.dx = dx;
             pointer.dy = dy;
-            pointer.moved = Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001;
-            if (pointer.moved) {
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.0001) {
+                pointer.moved = true;
                 pointer.color = generateBlueColor();
             }
         }
@@ -549,7 +549,7 @@ export default function SplashCursor() {
         const handleMouseDown = (e) => {
             pointer.down = true;
             updatePointer(e.clientX, e.clientY);
-            splat(pointer.x, pointer.y, (Math.random() - 0.5) * 500, (Math.random() - 0.5) * 500, generateBlueColor());
+            splat(pointer.x, pointer.y, (Math.random() - 0.5) * 600, (Math.random() - 0.5) * 600, generateBlueColor());
         };
 
         const handleMouseUp = () => {

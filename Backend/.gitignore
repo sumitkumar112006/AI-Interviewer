@@ -12,3 +12,14 @@ node_modules/
 # Logs
 *.log
 check-all-keys.js
+
+# Test & Verification Files
+*.test.js
+*.spec.js
+src/tests/
+src/test-groq-keys.js
+src/loadtest.js
+src/scripts/test-*.js
+src/scripts/check-all-keys.js
+src/ai-assistant/run-batch*.js
+npm test --prefix Backend

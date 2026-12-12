@@ -47,6 +47,8 @@ export async function exportElementToPdf(element, filename = 'Resume.pdf') {
     // Clone element to sanitize padding & dimensions for PDF export
     const clone = element.cloneNode(true)
 
+    clone.style.zoom = '1'
+    clone.style.transform = 'none'
     clone.style.width = `${PAGE_WIDTH_PX}px`
     clone.style.maxWidth = `${PAGE_WIDTH_PX}px`
     clone.style.minWidth = `${PAGE_WIDTH_PX}px`

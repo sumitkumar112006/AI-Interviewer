@@ -255,7 +255,19 @@ export function KiviAiAssistant() {
         return { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
     });
     const [isMaximized, setIsMaximized] = useState(false);
+    const [isCompactViewport, setIsCompactViewport] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth <= 1024 : false
+    );
     const isResizingRef = useRef(false);
+
+    useEffect(() => {
+        const handleViewportChange = () => {
+            setIsCompactViewport(window.innerWidth <= 1024);
+        };
+        handleViewportChange();
+        window.addEventListener('resize', handleViewportChange, { passive: true });
+        return () => window.removeEventListener('resize', handleViewportChange);
+    }, []);
 
     if (!user) {
         return null;
@@ -972,10 +984,12 @@ export function KiviAiAssistant() {
 
     const isAiBlocked = Boolean(user?.blockedFeatures?.aiAssistant);
 
-    const drawerInlineStyle = {
-        width: isMaximized ? 'min(860px, calc(100vw - 64px))' : `${drawerSize.width}px`,
-        height: isMaximized ? 'min(850px, calc(100vh - 120px))' : `${drawerSize.height}px`
-    };
+    const drawerInlineStyle = isCompactViewport
+        ? undefined
+        : {
+            width: isMaximized ? 'min(860px, calc(100vw - 64px))' : `${drawerSize.width}px`,
+            height: isMaximized ? 'min(850px, calc(100vh - 120px))' : `${drawerSize.height}px`
+        };
 
     // Dynamic Header Orb state based on what KIVI is currently doing
     const activeHeaderOrb = useMemo(() => {
@@ -1031,8 +1045,8 @@ export function KiviAiAssistant() {
                     className={`ai-chat-copilot-floating-drawer ${isMaximized ? 'maximized' : ''}`}
                     style={drawerInlineStyle}
                 >
-                    {/* Top & Left Drag-to-Resize Handles */}
-                    {!isMaximized && (
+                    {/* Top & Left Drag-to-Resize Handles (desktop only) */}
+                    {!isMaximized && !isCompactViewport && (
                         <>
                             <div 
                                 className="kivi-resize-corner-nw"
@@ -1093,14 +1107,16 @@ export function KiviAiAssistant() {
                             >
                                 🔄
                             </button>
-                            <button
-                                type="button"
-                                className="drawer-header-btn"
-                                onClick={() => setIsMaximized(!isMaximized)}
-                                title={isMaximized ? "Restore default window size" : "Maximize / Expand window"}
-                            >
-                                {isMaximized ? '🗗' : '🗖'}
-                            </button>
+                            {!isCompactViewport && (
+                                <button
+                                    type="button"
+                                    className="drawer-header-btn"
+                                    onClick={() => setIsMaximized(!isMaximized)}
+                                    title={isMaximized ? "Restore default window size" : "Maximize / Expand window"}
+                                >
+                                    {isMaximized ? '🗗' : '🗖'}
+                                </button>
+                            )}
                             <button 
                                 type="button" 
                                 className="drawer-close-btn" 
@@ -1166,7 +1182,7 @@ export function KiviAiAssistant() {
                             disabled={chatLoading || isAiBlocked}
                             title="Format bullet points with strong action verbs & impact"
                         >
-                            🎯 Make ATS-Friendly
+                            Make ATS-Friendly
                         </button>
                         <button
                             type="button"
@@ -1175,7 +1191,7 @@ export function KiviAiAssistant() {
                             disabled={chatLoading || isAiBlocked}
                             title="Add numbers, scale & measurable outcomes"
                         >
-                            📈 Add Metrics & Scale
+                            Add Metrics & Scale
                         </button>
                         <button
                             type="button"
@@ -1184,7 +1200,7 @@ export function KiviAiAssistant() {
                             disabled={chatLoading || isAiBlocked}
                             title="Make concise without losing key achievements"
                         >
-                            ✂️ Shorten
+                            Shorten
                         </button>
                         <button
                             type="button"
@@ -1193,7 +1209,7 @@ export function KiviAiAssistant() {
                             disabled={chatLoading || isAiBlocked}
                             title="Grammar & executive tone polish"
                         >
-                            ✨ Polish Voice
+                            Polish Voice
                         </button>
                     </div>
 

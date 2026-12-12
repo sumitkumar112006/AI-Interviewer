@@ -36,3 +36,19 @@ test_apply_button.txt
 Resume_Generator_Obsidian_Vault/
 DPDP_Privacy_Policy_and_Compliance_Guide.pdf
 Edge cases
+
+# Test & API Verification Files
+*.test.js
+*.test.jsx
+*.test.ts
+*.test.tsx
+*.spec.js
+*.spec.jsx
+*.spec.ts
+*.spec.tsx
+Backend/src/tests/
+Backend/src/test-groq-keys.js
+Backend/src/loadtest.js
+Backend/src/scripts/test-*.js
+Backend/src/scripts/check-all-keys.js
+Backend/src/ai-assistant/run-batch*.js

@@ -13,37 +13,37 @@
     box-sizing: border-box;
     animation: shimmerFadeIn 0.3s ease-out;
 
-    /* Base theme tokens - Editorial Dark Theme Default */
-    --skel-bg-page: var(--bg-main, #121513);
-    --skel-bg-sheet: var(--bg-sidebar, #171b18);
-    --skel-border-sheet: var(--border-color, rgba(243, 240, 233, 0.14));
+    /* Base theme tokens - Deep Twilight Purple Studio */
+    --skel-bg-page: var(--bg-main, #0f0d17);
+    --skel-bg-sheet: var(--bg-sidebar, #171424);
+    --skel-border-sheet: var(--border-color, rgba(255, 255, 255, 0.1));
     --skel-shadow-sheet: 0 15px 45px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
-    --skel-base: rgba(243, 240, 233, 0.08);
-    --skel-highlight: rgba(243, 240, 233, 0.22);
-    --skel-accent-bar: var(--accent-color, #ef7b5d);
-    --skel-divider: var(--border-color, rgba(243, 240, 233, 0.14));
-    --skel-bullet: var(--accent-color, #ef7b5d);
-    --skel-primary-btn-base: rgba(239, 123, 93, 0.35);
-    --skel-primary-btn-high: rgba(239, 123, 93, 0.7);
+    --skel-base: rgba(167, 139, 250, 0.08);
+    --skel-highlight: rgba(167, 139, 250, 0.22);
+    --skel-accent-bar: var(--accent-color, #8067d5);
+    --skel-divider: var(--border-color, rgba(255, 255, 255, 0.1));
+    --skel-bullet: var(--accent-soft, #a78bfa);
+    --skel-primary-btn-base: rgba(128, 103, 213, 0.35);
+    --skel-primary-btn-high: rgba(167, 139, 250, 0.7);
 
     background: var(--skel-bg-page);
 }
 
-/* Light Theme Tokens - Editorial Warm Paper */
+/* Light Theme Tokens - Crisp Lavender-Tint SaaS Shell */
 .theme-light .shimmer-loading-container,
 .light-theme .shimmer-loading-container,
 [data-theme='light'] .shimmer-loading-container {
-    --skel-bg-page: var(--bg-main, #f9f8f5);
+    --skel-bg-page: var(--bg-main, #f8f8fb);
     --skel-bg-sheet: var(--bg-card, #ffffff);
-    --skel-border-sheet: var(--border-color, rgba(27, 33, 28, 0.14));
-    --skel-shadow-sheet: 0 10px 30px rgba(27, 33, 28, 0.08), 0 1px 4px rgba(27, 33, 28, 0.04);
-    --skel-base: rgba(27, 33, 28, 0.07);
-    --skel-highlight: rgba(27, 33, 28, 0.18);
-    --skel-accent-bar: var(--accent-color, #df694d);
-    --skel-divider: var(--border-color, rgba(27, 33, 28, 0.12));
-    --skel-bullet: var(--accent-color, #df694d);
-    --skel-primary-btn-base: rgba(223, 105, 77, 0.3);
-    --skel-primary-btn-high: rgba(223, 105, 77, 0.65);
+    --skel-border-sheet: var(--border-color, #e9e7ee);
+    --skel-shadow-sheet: 0 10px 30px rgba(17, 14, 34, 0.06), 0 1px 4px rgba(17, 14, 34, 0.04);
+    --skel-base: rgba(115, 89, 202, 0.07);
+    --skel-highlight: rgba(115, 89, 202, 0.16);
+    --skel-accent-bar: var(--accent-color, #7359ca);
+    --skel-divider: var(--border-color, #eeedf2);
+    --skel-bullet: var(--accent-soft, #8067d5);
+    --skel-primary-btn-base: rgba(115, 89, 202, 0.26);
+    --skel-primary-btn-high: rgba(128, 103, 213, 0.58);
 }
 
 /* ===== RADIANT SHIMMER SWEEP ANIMATION ===== */
@@ -518,7 +518,7 @@
             .code-icon-tag {
                 font-size: 1.6rem;
                 font-weight: 800;
-                color: var(--accent, #ef7b5d);
+                color: var(--accent, #8067d5);
                 font-family: monospace;
                 opacity: 0.55;
             }
@@ -552,7 +552,7 @@
                 border-radius: 999px;
 
                 &.active {
-                    border: 1px solid var(--accent, rgba(239, 123, 93, 0.4));
+                    border: 1px solid var(--accent, rgba(167, 139, 250, 0.45));
                 }
             }
         }
@@ -609,8 +609,8 @@
                     height: 1.9rem;
                     border-radius: 50%;
                     border: 1px solid var(--border, var(--skel-border-sheet));
-                    background: var(--card-subtle, rgba(243, 240, 233, 0.05));
-                    color: var(--accent, #ef7b5d);
+                    background: var(--card-subtle, rgba(167, 139, 250, 0.1));
+                    color: var(--accent, #8067d5);
                     font-family: monospace;
                     font-size: 0.82rem;
                     font-weight: 700;

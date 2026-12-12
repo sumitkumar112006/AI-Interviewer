@@ -62,10 +62,17 @@ const Home = () => {
     const isResumeBlocked = Boolean(user?.blockedFeatures?.resumeGeneration)
     const isGenerationBlocked = isReportsBlocked || isResumeBlocked
 
-    const [formData, setFormData] = useState({ jobDescription: '' })
+    const [formData, setFormData] = useState({ jobDescription: '', selfDescription: '' })
+    const [jdMode, setJdMode] = useState('paste')
+    const [jdFile, setJdFile] = useState(null)
+    const [jdPreviewUrl, setJdPreviewUrl] = useState(null)
+    const [jdTextPreview, setJdTextPreview] = useState('')
+    const [isJdDragOver, setIsJdDragOver] = useState(false)
+    const [resumeMode, setResumeMode] = useState('upload')
     const [selectedFileName, setSelectedFileName] = useState('')
     const [selectedFile, setSelectedFile] = useState(null)
     const [previewUrl, setPreviewUrl] = useState(null)
+    const [resumeTextPreview, setResumeTextPreview] = useState('')
     const [isDragOver, setIsDragOver] = useState(false)
 
     const [confirmModal, setConfirmModal] = useState({
@@ -81,22 +88,29 @@ const Home = () => {
     })
 
     const resumeInputRef = useRef()
+    const jdInputRef = useRef()
     const hasRequestedReportsRef = useRef(false)
     const navigate = useNavigate()
 
-    const recentReports = Array.isArray(reports) ? reports : []
     useEffect(() => {
         return () => {
             if (previewUrl) URL.revokeObjectURL(previewUrl)
         }
     }, [previewUrl])
 
+    useEffect(() => {
+        return () => {
+            if (jdPreviewUrl) URL.revokeObjectURL(jdPreviewUrl)
+        }
+    }, [jdPreviewUrl])
+
 
     useEffect(() => {
         if (!report) return
-        setFormData({
+        setFormData(prev => ({
+            ...prev,
             jobDescription: report.jobDescription ?? ''
-        })
+        }))
     }, [report])
 
     // Check for active background generation job on mount
@@ -135,36 +149,105 @@ const Home = () => {
         setFormData(prev => ({ ...prev, [name]: value }))
     }
 
+    const handleJdFileSelected = async (file) => {
+        if (!file) return
+        setJdFile(file)
+        if (jdPreviewUrl) {
+            URL.revokeObjectURL(jdPreviewUrl)
+            setJdPreviewUrl(null)
+        }
+        setJdTextPreview('')
+
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+        const isText = file.type === 'text/plain' || /\.(txt|md|csv)$/i.test(file.name)
+
+        if (isPdf) {
+            setJdPreviewUrl(URL.createObjectURL(file))
+            setFormData(prev => ({
+                ...prev,
+                jobDescription: prev.jobDescription?.trim() ? prev.jobDescription : `Uploaded Job Description File: ${file.name}`
+            }))
+        } else if (isText) {
+            try {
+                const text = await file.text()
+                setJdTextPreview(text)
+                setFormData(prev => ({ ...prev, jobDescription: text }))
+            } catch (_) {}
+        } else {
+            setFormData(prev => ({
+                ...prev,
+                jobDescription: prev.jobDescription?.trim() ? prev.jobDescription : `Uploaded Job Description File: ${file.name}`
+            }))
+        }
+    }
+
+    const handleJdFileChange = (e) => {
+        const file = e.target.files?.[0]
+        void handleJdFileSelected(file)
+    }
+
+    const handleJdDrop = (e) => {
+        e.preventDefault()
+        setIsJdDragOver(false)
+        const file = e.dataTransfer.files?.[0]
+        if (file) {
+            if (jdInputRef.current) {
+                const dt = new DataTransfer()
+                dt.items.add(file)
+                jdInputRef.current.files = dt.files
+            }
+            void handleJdFileSelected(file)
+        }
+    }
+
+    const handleRemoveJdFile = (e) => {
+        e?.stopPropagation()
+        if (jdInputRef.current) jdInputRef.current.value = ''
+        if (jdPreviewUrl) URL.revokeObjectURL(jdPreviewUrl)
+        setJdFile(null)
+        setJdPreviewUrl(null)
+        setJdTextPreview('')
+    }
+
+    const handleResumeFileSelected = async (file) => {
+        if (!file) return
+        setSelectedFileName(file.name)
+        setSelectedFile(file)
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl)
+            setPreviewUrl(null)
+        }
+        setResumeTextPreview('')
+
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+        const isText = file.type === 'text/plain' || /\.(txt|md|csv)$/i.test(file.name)
+
+        if (isPdf) {
+            setPreviewUrl(URL.createObjectURL(file))
+        } else if (isText) {
+            try {
+                const text = await file.text()
+                setResumeTextPreview(text)
+            } catch (_) {}
+        }
+    }
+
     const handleFileChange = (e) => {
         const file = e.target.files[0]
-        if (file) {
-            setSelectedFileName(file.name)
-            setSelectedFile(file)
-            if (file.type === 'application/pdf') {
-                if (previewUrl) URL.revokeObjectURL(previewUrl)
-                setPreviewUrl(URL.createObjectURL(file))
-            } else {
-                setPreviewUrl(null)
-            }
-        }
+        void handleResumeFileSelected(file)
     }
 
     const handleDrop = (e) => {
         e.preventDefault()
         setIsDragOver(false)
         const file = e.dataTransfer.files[0]
-        if (file && (file.type === 'application/pdf' || file.name.endsWith('.docx'))) {
-            const dt = new DataTransfer()
-            dt.items.add(file)
-            resumeInputRef.current.files = dt.files
-            setSelectedFileName(file.name)
-            setSelectedFile(file)
-            if (file.type === 'application/pdf') {
-                if (previewUrl) URL.revokeObjectURL(previewUrl)
-                setPreviewUrl(URL.createObjectURL(file))
-            } else {
-                setPreviewUrl(null)
+        if (file && (file.type === 'application/pdf' || /\.(pdf|docx|doc|txt)$/i.test(file.name))) {
+            if (resumeInputRef.current) {
+                const dt = new DataTransfer()
+                dt.items.add(file)
+                resumeInputRef.current.files = dt.files
             }
+            void handleResumeFileSelected(file)
         }
     }
 
@@ -179,14 +262,13 @@ const Home = () => {
         setSelectedFileName('')
         setSelectedFile(null)
         setPreviewUrl(null)
+        setResumeTextPreview('')
     }
-
-
 
     const handleGenerateReport = async () => {
         if (isGenerationBlocked) return
         try {
-            const resumeFile = resumeInputRef.current.files[0]
+            const resumeFile = resumeInputRef.current?.files?.[0] || selectedFile
             if (!resumeFile) {
                 setConfirmModal({
                     isOpen: true,
@@ -199,7 +281,8 @@ const Home = () => {
                     loading: false,
                     onConfirm: () => {
                         setConfirmModal(prev => ({ ...prev, isOpen: false }))
-                        resumeInputRef.current?.click()
+                        setResumeMode('upload')
+                        setTimeout(() => resumeInputRef.current?.click(), 0)
                     }
                 })
                 return
@@ -208,7 +291,7 @@ const Home = () => {
                 setConfirmModal({
                     isOpen: true,
                     title: 'Job Description Required',
-                    message: 'Please paste the target job description to match against your skills.',
+                    message: 'Please paste or upload the target job description to match against your skills.',
                     details: null,
                     confirmText: 'Got it',
                     cancelText: 'Close',
@@ -220,6 +303,7 @@ const Home = () => {
             }
             const data = await generateReport({
                 jobDescription: formData.jobDescription,
+                selfDescription: formData.selfDescription,
                 resumeFile
             })
 
@@ -252,19 +336,56 @@ const Home = () => {
         }
     }
 
-    // Stats derived from reports
-    const totalReports = recentReports.length
-    const avgMatchScore = recentReports.length > 0
-        ? Math.round(
-            recentReports.reduce((acc, r) => {
-                const s = parseInt(String(r?.matchScore || '0').replace('%', ''))
-                return acc + (isNaN(s) ? 0 : s)
-            }, 0) / recentReports.length
-        )
-        : 0
-    const resumesAdded = new Set(recentReports.map(r => r.resumeHash || r.resume || (r._id?.$oid || r._id))).size
+    const isJobDescReady = formData.jobDescription.trim().split(/\s+/).length >= 30 || Boolean(jdFile)
 
-    const isJobDescReady = formData.jobDescription.trim().split(/\s+/).length >= 30
+    const renderSelectedFilePreview = ({ file, pdfUrl, textContent, onReplace, onRemove, removeLabel }) => (
+        <div className="resume-selected-card is-previewing">
+            <div className="resume-file-info">
+                <div className="resume-file-icon" aria-hidden="true">📄</div>
+                <div className="resume-file-details">
+                    <strong title={file.name}>{file.name}</strong>
+                    <span>{formatFileSize(file.size)} • Ready for analysis</span>
+                </div>
+                <div className="resume-file-actions">
+                    <button
+                        type="button"
+                        className="resume-replace-btn"
+                        onClick={onReplace}
+                        title="Replace with another file"
+                    >
+                        Replace
+                    </button>
+                    <button
+                        type="button"
+                        className="resume-remove-btn"
+                        onClick={onRemove}
+                        title="Remove file"
+                        aria-label={removeLabel}
+                    >
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <div className="resume-preview-stage">
+                {pdfUrl ? (
+                    <iframe
+                        src={`${pdfUrl}#toolbar=0&navpanes=0`}
+                        title={`${file.name} preview`}
+                        className="resume-preview-iframe"
+                    />
+                ) : textContent ? (
+                    <pre className="resume-text-preview">{textContent}</pre>
+                ) : (
+                    <div className="resume-docx-preview">
+                        <div className="resume-docx-icon" aria-hidden="true">📝</div>
+                        <strong>{file.name}</strong>
+                        <span>Document ready — text will be extracted automatically during analysis.</span>
+                    </div>
+                )}
+            </div>
+        </div>
+    )
 
     if (loading && reports === null) {
         return <main><PageLoading title="Loading Dashboard..." subtitle="Syncing your interview analytics and recent sessions..." /></main>
@@ -273,53 +394,6 @@ const Home = () => {
     return (
         <div className='home'>
             <div className="workspace">
-
-                {/* Stats Bar */}
-                <div className="stats-bar">
-                    <div className="stat-card">
-                        <div className="stat-card__icon stat-card__icon--reports">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                                <line x1="16" y1="13" x2="8" y2="13" />
-                                <line x1="16" y1="17" x2="8" y2="17" />
-                                <polyline points="10 9 9 9 8 9" />
-                            </svg>
-                        </div>
-                        <div className="stat-card__info">
-                            <span className="stat-card__label">Total Reports</span>
-                            <span className="stat-card__value">{totalReports}</span>
-                        </div>
-                    </div>
-
-                    <div className="stat-card">
-                        <div className="stat-card__icon stat-card__icon--score">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-                                <polyline points="16 7 22 7 22 13" />
-                            </svg>
-                        </div>
-                        <div className="stat-card__info">
-                            <span className="stat-card__label">Avg. Match Score</span>
-                            <span className="stat-card__value stat-card__value--accent">{avgMatchScore > 0 ? `${avgMatchScore}%` : 'N/A'}</span>
-                        </div>
-                    </div>
-
-                    <div className="stat-card">
-                        <div className="stat-card__icon stat-card__icon--resume">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                                <line x1="12" y1="18" x2="12" y2="12" />
-                                <line x1="9" y1="15" x2="15" y2="15" />
-                            </svg>
-                        </div>
-                        <div className="stat-card__info">
-                            <span className="stat-card__label">Resumes Added</span>
-                            <span className="stat-card__value">{resumesAdded}</span>
-                        </div>
-                    </div>
-                </div>
 
                 {/* Workspace Header */}
                 <div className="workspace-header">
@@ -336,163 +410,220 @@ const Home = () => {
                     </div>
                 )}
 
-                {/* Main 3-col layout */}
+                {/* Two-Column White-Framed Dark Twilight Purple Cards */}
                 <div className="interview-input-group">
 
-                    {/* LEFT: Job Description */}
-                    <div className="col-left panel">
-                        <div className="section-heading">
-                            <h3>Job Description</h3>
-                        </div>
-                        <textarea
-                            value={formData.jobDescription}
-                            onChange={handleInputChange}
-                            name="jobDescription"
-                            id="jobDescription"
-                            placeholder='Paste the job description (responsibilities, qualifications, and requirements)...'
-                        />
-                        <div className="field-footer">
-                            <span>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: '4px', verticalAlign: 'middle'}}>
-                                    <circle cx="12" cy="12" r="10" />
-                                    <line x1="12" y1="8" x2="12" y2="12" />
-                                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                                </svg>
-                                Recommended: 200+ words
+                    {/* LEFT: Job Description Card */}
+                    <div className="camera-panel">
+                        <div className="camera-top">
+                            <span className="camera-label">
+                                <span className="camera-dot" />
+                                JOB DESCRIPTION
                             </span>
-                            {isJobDescReady
-                                ? <span className="field-footer__ready">
-                                    Ready
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{marginLeft: '4px'}}>
-                                        <polyline points="20 6 9 17 4 12" />
-                                    </svg>
-                                  </span>
-                                : <span className="field-footer__warn">Add more detail</span>
-                            }
+                            <span className={`camera-status ${isJobDescReady ? 'is-ready' : ''}`}>
+                                {isJobDescReady ? '● Ready' : '● Step 1 of 2'}
+                            </span>
+                        </div>
+
+                        <div className="jd-stage-viewport">
+                            <div className="jd-container">
+                                <div className="jd-header">
+                                    <div className="jd-title-wrap">
+                                        <strong>Target Job Description &amp; Role Requirements</strong>
+                                        <span>Upload or paste the role description and responsibilities.</span>
+                                    </div>
+                                    <div className="resume-mode-tabs" role="tablist" aria-label="Job description input mode">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={jdMode === 'upload'}
+                                            className={`resume-tab ${jdMode === 'upload' ? 'active' : ''}`}
+                                            onClick={() => setJdMode('upload')}
+                                        >
+                                            📁 Upload File
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={jdMode === 'paste'}
+                                            className={`resume-tab ${jdMode === 'paste' ? 'active' : ''}`}
+                                            onClick={() => setJdMode('paste')}
+                                        >
+                                            📝 Paste Text
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {jdMode === 'paste' ? (
+                                    <textarea
+                                        className="jd-textarea"
+                                        value={formData.jobDescription}
+                                        onChange={handleInputChange}
+                                        name="jobDescription"
+                                        id="jobDescription"
+                                        placeholder="Paste the job description (responsibilities, qualifications, and requirements)..."
+                                    />
+                                ) : jdFile ? (
+                                    renderSelectedFilePreview({
+                                        file: jdFile,
+                                        pdfUrl: jdPreviewUrl,
+                                        textContent: jdTextPreview,
+                                        onReplace: () => jdInputRef.current?.click(),
+                                        onRemove: handleRemoveJdFile,
+                                        removeLabel: 'Remove job description file'
+                                    })
+                                ) : (
+                                    <label
+                                        htmlFor="jdFileInput"
+                                        className={`resume-dropzone ${isJdDragOver ? 'is-dragover' : ''}`}
+                                        onDragOver={(e) => { e.preventDefault(); setIsJdDragOver(true) }}
+                                        onDragLeave={() => setIsJdDragOver(false)}
+                                        onDrop={handleJdDrop}
+                                    >
+                                        <div className="resume-dropzone-icon" aria-hidden="true">⇪</div>
+                                        <strong>Click to upload or drag &amp; drop job description</strong>
+                                        <span>Supports PDF, DOCX, DOC, or TXT up to 10MB</span>
+                                        <span className="resume-dropzone-btn">Browse File from Device</span>
+                                    </label>
+                                )}
+
+                                <input
+                                    ref={jdInputRef}
+                                    hidden
+                                    type="file"
+                                    id="jdFileInput"
+                                    accept=".txt,.md,.pdf,.docx,.doc"
+                                    onChange={handleJdFileChange}
+                                />
+                            </div>
                         </div>
                     </div>
 
-                    {/* MIDDLE: Upload Resume + Generate Button */}
-                    <div className="col-mid">
-                        <div className="panel input-group file-group">
-                            <div className="section-heading split">
-                                <h3>{selectedFile ? 'Uploaded Resume' : 'Upload Resume'}</h3>
-                                {selectedFile && (
-                                    <div className="file-header-actions">
-                                        <button
-                                            type="button"
-                                            className="file-change-btn"
-                                            onClick={() => resumeInputRef.current?.click()}
-                                            title="Choose a different resume file"
-                                        >
-                                            Change
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="file-remove-btn"
-                                            onClick={handleRemoveFile}
-                                            title="Remove uploaded resume"
-                                            aria-label="Remove uploaded resume"
-                                        >
-                                            ✕
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-
-                            {selectedFile ? (
-                                <div className="resume-uploaded-view">
-                                    <div className="resume-file-info-bar">
-                                        <div className="resume-file-meta">
-                                            <svg className="resume-file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                                <polyline points="14 2 14 8 20 8" />
-                                            </svg>
-                                            <span className="resume-file-name" title={selectedFile.name}>
-                                                {selectedFile.name}
-                                            </span>
-                                        </div>
-                                        <span className="resume-file-size">
-                                            {formatFileSize(selectedFile.size)}
-                                        </span>
-                                    </div>
-
-                                    {previewUrl ? (
-                                        <div className="resume-preview-frame-container">
-                                            <iframe
-                                                src={`${previewUrl}#toolbar=0&navpanes=0`}
-                                                title="Uploaded Resume Preview"
-                                                className="uploaded-resume-preview-frame"
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className="resume-docx-placeholder">
-                                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                                <polyline points="14 2 14 8 20 8" />
-                                                <line x1="16" y1="13" x2="8" y2="13" />
-                                                <line x1="16" y1="17" x2="8" y2="17" />
-                                                <polyline points="10 9 9 9 8 9" />
-                                            </svg>
-                                            <p className="docx-label">Word Document (.docx) Ready</p>
-                                            <span className="docx-sub">Text will be extracted automatically during analysis</span>
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <label
-                                    className={`file-label ${isDragOver ? 'file-label--drag' : ''}`}
-                                    htmlFor="resume"
-                                    onDragOver={(e) => { e.preventDefault(); setIsDragOver(true) }}
-                                    onDragLeave={() => setIsDragOver(false)}
-                                    onDrop={handleDrop}
-                                >
-                                    <div className="file-label__inner">
-                                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="file-label__icon">
-                                            <polyline points="16 16 12 12 8 16" />
-                                            <line x1="12" y1="12" x2="12" y2="21" />
-                                            <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
-                                        </svg>
-                                        <span className="file-label__text">Upload Resume</span>
-                                        <span className="file-label__sub">PDF, DOCX (Max 10MB)</span>
-                                    </div>
-                                </label>
-                            )}
-
-                            <input
-                                ref={resumeInputRef}
-                                hidden
-                                type="file"
-                                name='resume'
-                                id='resume'
-                                accept='.pdf,.docx'
-                                onChange={handleFileChange}
-                            />
+                    {/* RIGHT: Resume Upload Card */}
+                    <div className="camera-panel">
+                        <div className="camera-top">
+                            <span className="camera-label">
+                                <span className="camera-dot" />
+                                RESUME UPLOAD
+                            </span>
+                            <span className={`camera-status ${selectedFile ? 'is-ready' : ''}`}>
+                                {selectedFile ? '● Ready' : '● Step 2 of 2'}
+                            </span>
                         </div>
 
+                        <div className="jd-stage-viewport">
+                            <div className="jd-container">
+                                <div className="jd-header">
+                                    <div className="jd-title-wrap">
+                                        <strong>Candidate Resume &amp; Experience</strong>
+                                        <span>Add your resume so questions align with your past work.</span>
+                                    </div>
+                                    <div className="resume-mode-tabs" role="tablist" aria-label="Resume input mode">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={resumeMode === 'upload'}
+                                            className={`resume-tab ${resumeMode === 'upload' ? 'active' : ''}`}
+                                            onClick={() => setResumeMode('upload')}
+                                        >
+                                            📁 Upload File
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={resumeMode === 'paste'}
+                                            className={`resume-tab ${resumeMode === 'paste' ? 'active' : ''}`}
+                                            onClick={() => setResumeMode('paste')}
+                                        >
+                                            📝 Paste Text
+                                        </button>
+                                    </div>
+                                </div>
 
+                                {resumeMode === 'upload' ? (
+                                    selectedFile ? (
+                                        renderSelectedFilePreview({
+                                            file: selectedFile,
+                                            pdfUrl: previewUrl,
+                                            textContent: resumeTextPreview,
+                                            onReplace: () => resumeInputRef.current?.click(),
+                                            onRemove: handleRemoveFile,
+                                            removeLabel: 'Remove uploaded resume'
+                                        })
+                                    ) : (
+                                        <label
+                                            htmlFor="resume"
+                                            className={`resume-dropzone ${isDragOver ? 'is-dragover' : ''}`}
+                                            onDragOver={(e) => { e.preventDefault(); setIsDragOver(true) }}
+                                            onDragLeave={() => setIsDragOver(false)}
+                                            onDrop={handleDrop}
+                                        >
+                                            <div className="resume-dropzone-icon" aria-hidden="true">⇪</div>
+                                            <strong>Click to upload or drag &amp; drop resume</strong>
+                                            <span>Supports PDF, DOCX, DOC, or TXT up to 10MB</span>
+                                            <span className="resume-dropzone-btn">Browse File from Device</span>
+                                        </label>
+                                    )
+                                ) : (
+                                    <textarea
+                                        className="jd-textarea"
+                                        name="selfDescription"
+                                        id="selfDescription"
+                                        value={formData.selfDescription}
+                                        onChange={handleInputChange}
+                                        placeholder="Paste key highlights from your resume, recent projects, or self-description..."
+                                    />
+                                )}
 
-                        <button
-                            onClick={handleGenerateReport}
-                            className='generate-btn'
-                            disabled={loading || isGenerationBlocked}
-                            style={isGenerationBlocked ? { background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#f87171', cursor: 'not-allowed' } : {}}
-                            title={isGenerationBlocked ? "Disabled by Administrator" : ""}
-                        >
+                                <input
+                                    ref={resumeInputRef}
+                                    hidden
+                                    type="file"
+                                    name="resume"
+                                    id="resume"
+                                    accept=".pdf,.docx,.doc,.txt"
+                                    onChange={handleFileChange}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Bottom Animated Sparkle Purple CTA Button */}
+                <div className="interview-cta-row">
+                    <button
+                        type="button"
+                        onClick={handleGenerateReport}
+                        className={`sparkle-cta-btn ${isGenerationBlocked ? 'is-blocked' : ''}`}
+                        disabled={loading || isGenerationBlocked}
+                        title={isGenerationBlocked ? 'Disabled by Administrator' : ''}
+                    >
+                        <span className="dots_border" aria-hidden="true" />
+                        <span className="sparkle-cta-content">
                             {isGenerationBlocked ? (
                                 <span>🔒 Locked by Admin</span>
                             ) : loading ? (
-                                <><span className="btn-spinner" /> <span>Generating...</span></>
+                                <>
+                                    <span className="btn-spinner" />
+                                    <span>Generating Interview Report...</span>
+                                </>
                             ) : (
                                 <>
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                                    <svg
+                                        className="sparkle-svg"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M10 2L11.8 7.2L17 9L11.8 10.8L10 16L8.2 10.8L3 9L8.2 7.2L10 2Z" />
+                                        <path d="M18 14L19 16.5L21.5 17.5L19 18.5L18 21L17 18.5L14.5 17.5L17 16.5L18 14Z" />
+                                        <path d="M18.5 3L19.2 5L21.2 5.7L19.2 6.4L18.5 8.4L17.8 6.4L15.8 5.7L17.8 5L18.5 3Z" />
                                     </svg>
                                     <span>Generate Interview Report</span>
                                 </>
                             )}
-                        </button>
-                    </div>
+                        </span>
+                    </button>
                 </div>
 
                 {loading && <ReportGenerationLoading />}

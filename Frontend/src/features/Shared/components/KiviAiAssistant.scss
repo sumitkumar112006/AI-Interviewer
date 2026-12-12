@@ -1203,10 +1203,10 @@
 
         .suggestion-pill,
         .quick-action-chip {
-            padding: 0.38rem 0.75rem;
+            padding: 0.3rem 0.6rem;
             border-radius: 6px;
             font-family: var(--font-mono, 'JetBrains Mono', monospace);
-            font-size: 0.72rem;
+            font-size: 0.625rem;
             font-weight: 700;
             letter-spacing: 0.02em;
             background: var(--card-subtle);
@@ -1343,15 +1343,33 @@
 }
 
 /* ─────────────────────────────────────────────────────────────
-   📱 MOBILE & TABLET DEVICE RESPONSIVENESS (<= 640px)
+   📱 TABLET & MOBILE DEVICE RESPONSIVENESS (<= 1024px)
+   Keep KIVI AI height to half of the screen (50dvh) so the document stays visible above
    ───────────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+    .ai-chat-copilot-floating-drawer {
+        top: auto;
+        bottom: 94px;
+        right: 24px;
+        left: auto;
+        width: min(460px, calc(100vw - 48px));
+        min-width: 0;
+        height: 50vh;
+        height: 50dvh;
+        min-height: 260px;
+        max-height: 50dvh;
+        border-radius: 0.85rem;
+    }
+}
+
 @media (max-width: 640px) {
     .kivi-floating-trigger {
-        right: 16px;
-        bottom: 20px;
-        width: 48px;
-        height: 48px;
+        right: 14px;
+        bottom: 14px;
+        width: 46px;
+        height: 46px;
 
+        .kivi-trigger-logo,
         .kivi-trigger-logo-circular {
             width: 28px;
             height: 28px;
@@ -1361,7 +1379,7 @@
     .kivi-idle-nudge-bubble {
         right: 12px;
         left: 12px;
-        bottom: 78px;
+        bottom: 70px;
         width: auto;
         max-width: calc(100vw - 24px);
         padding: 0.75rem 0.85rem;
@@ -1369,51 +1387,63 @@
 
     .ai-chat-copilot-floating-drawer {
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: 100vw;
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 68px;
+        width: auto;
+        min-width: 0;
+        max-width: calc(100vw - 20px);
+        height: 50vh;
+        height: 50dvh;
+        min-height: 240px;
+        max-height: 50dvh;
+        border-radius: 0.85rem;
         z-index: 10000;
-        border: none;
-        box-shadow: none;
+        border: 1px solid var(--border);
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
 
+        .drawer-header,
         .chat-panel-header {
-            padding: 0.75rem 1rem;
-            border-radius: 0;
+            padding: 0.6rem 0.75rem;
+            border-radius: 0.85rem 0.85rem 0 0;
 
             .drawer-close-btn {
-                font-size: 1.3rem;
-                padding: 0.3rem 0.6rem;
+                font-size: 1.15rem;
+                padding: 0.25rem 0.5rem;
             }
         }
 
         .chat-messages-container {
-            padding: 0.75rem;
+            padding: 0.65rem 0.75rem;
         }
 
-        .suggestion-pills-bar {
-            padding: 0.45rem 0.6rem;
+        .suggestion-pills-bar,
+        .drawer-quick-actions {
+            padding: 0.4rem 0.6rem;
+            gap: 0.35rem;
 
-            .suggestion-pill {
-                padding: 0.35rem 0.65rem;
-                font-size: 0.72rem;
+            .suggestion-pill,
+            .quick-action-chip {
+                padding: 0.26rem 0.5rem;
+                font-size: 0.6rem;
             }
         }
 
-        .chat-input-form {
-            padding: 0.65rem;
+        .chat-input-form,
+        .drawer-input-form {
+            padding: 0.55rem 0.65rem;
 
-            .chat-input-field {
-                font-size: 0.85rem;
-                padding: 0.6rem 0.85rem;
+            .chat-input-field,
+            .drawer-text-input {
+                min-width: 0;
+                font-size: 0.84rem;
+                padding: 0.52rem 0.75rem;
             }
 
-            .chat-send-btn {
-                padding: 0.6rem 1rem;
+            .chat-send-btn,
+            .drawer-send-btn {
+                padding: 0.52rem 0.85rem;
             }
         }
     }

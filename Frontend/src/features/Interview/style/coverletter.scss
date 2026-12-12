@@ -5,20 +5,20 @@
 
 // ── Design Tokens ──────────────────────────────────────────────────────────
 .cl-page {
-    --cl-bg:          var(--bg-main, #121513);
-    --cl-panel:       var(--bg-sidebar, #171b18);
-    --cl-card:        var(--bg-card, #1c221d);
-    --cl-card-subtle: var(--bg-card-subtle, #222922);
-    --cl-border:      var(--border-color, rgba(243, 240, 233, 0.14));
-    --cl-border-mid:  var(--border-strong, rgba(243, 240, 233, 0.24));
-    --cl-text:        var(--text-primary, #f3f0e9);
-    --cl-muted:       var(--text-secondary, #bac1b8);
-    --cl-faint:       var(--text-muted, #818a81);
-    --cl-accent:      var(--accent-color, #ef7b5d);
-    --cl-accent-pale: var(--accent-pale, #3b2822);
-    --cl-green:       var(--success-color, #6e8e68);
-    --cl-amber:       var(--warning-color, #e5a93c);
-    --cl-danger:      var(--danger-color, #ef7b5d);
+    --cl-bg:          var(--bg-main, #0f0d17);
+    --cl-panel:       var(--bg-sidebar, #171424);
+    --cl-card:        var(--bg-card, #171424);
+    --cl-card-subtle: var(--bg-card-subtle, #1e1933);
+    --cl-border:      var(--border-color, rgba(255, 255, 255, 0.1));
+    --cl-border-mid:  var(--border-strong, rgba(167, 139, 250, 0.4));
+    --cl-text:        var(--text-primary, #f7f5fc);
+    --cl-muted:       var(--text-secondary, #cfcad9);
+    --cl-faint:       var(--text-muted, #a49eb5);
+    --cl-accent:      var(--accent-color, #8067d5);
+    --cl-accent-pale: var(--accent-pale, rgba(167, 139, 250, 0.14));
+    --cl-green:       var(--success-color, #6ee7b7);
+    --cl-amber:       var(--warning-color, #fbbf24);
+    --cl-danger:      var(--danger-color, #f87171);
 
     display: flex;
     flex-direction: column;
@@ -31,20 +31,20 @@
 
     .light-theme &,
     [data-theme="light"] & {
-        --cl-bg: #f9f8f5;
-        --cl-panel: #f4f1ea;
+        --cl-bg: #f8f8fb;
+        --cl-panel: #ffffff;
         --cl-card: #ffffff;
-        --cl-card-subtle: #eae5db;
-        --cl-border: rgba(27, 33, 28, 0.14);
-        --cl-border-mid: rgba(27, 33, 28, 0.25);
-        --cl-text: #1b211c;
-        --cl-muted: #697068;
-        --cl-faint: #9b9e96;
-        --cl-accent: #df694d;
-        --cl-accent-pale: #f3d7ce;
-        --cl-green: #4a7c59;
-        --cl-amber: #c7801a;
-        --cl-danger: #df694d;
+        --cl-card-subtle: #f1eef9;
+        --cl-border: #eeedf2;
+        --cl-border-mid: #d9d0ef;
+        --cl-text: #26232f;
+        --cl-muted: #615d6b;
+        --cl-faint: #9c98a8;
+        --cl-accent: #7359ca;
+        --cl-accent-pale: #ede8fa;
+        --cl-green: #059669;
+        --cl-amber: #d97706;
+        --cl-danger: #dc2626;
     }
 }
 
@@ -99,7 +99,7 @@
     font-size: 0.65rem;
     font-weight: 700;
     color: var(--cl-accent);
-    background: var(--badge-bg, rgba(223, 105, 77, 0.1));
+    background: var(--badge-bg, #f1eef9);
     border: 1px solid var(--cl-accent);
     padding: 0.15rem 0.55rem;
     border-radius: 4px;
@@ -149,7 +149,7 @@
         &:not(:disabled):hover {
             border-color: var(--cl-accent);
             color: var(--cl-accent);
-            background: var(--hover-link-bg, rgba(27, 33, 28, 0.05));
+            background: var(--hover-link-bg, #f8f6fc);
         }
     }
 
@@ -157,24 +157,24 @@
         background: var(--cl-green);
         border: 1px solid var(--cl-green);
         color: #ffffff;
-        box-shadow: 0 2px 8px rgba(110, 142, 104, 0.25);
+        box-shadow: 0 2px 8px rgba(5, 150, 105, 0.22);
 
         &:not(:disabled):hover {
-            box-shadow: 0 4px 14px rgba(110, 142, 104, 0.35);
+            box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
             filter: brightness(1.08);
         }
     }
 
     &.cl-btn-primary {
-        background: var(--cl-text);
-        border: 1px solid var(--cl-text);
-        color: var(--cl-panel) !important;
+        background: linear-gradient(135deg, #7b62d3 0%, #6046be 100%);
+        border: 1px solid transparent;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px rgba(115, 89, 202, 0.3);
 
         &:not(:disabled):hover {
-            background: var(--cl-accent);
-            border-color: var(--cl-accent);
+            background: linear-gradient(135deg, #8d73e6 0%, #6c51cc 100%);
             color: #ffffff !important;
-            box-shadow: 0 4px 12px rgba(223, 105, 77, 0.25);
+            box-shadow: 0 6px 16px rgba(115, 89, 202, 0.45);
         }
     }
 
@@ -316,7 +316,7 @@
         &:focus {
             outline: none;
             border-color: var(--cl-accent);
-            box-shadow: 0 0 0 2px var(--badge-bg, rgba(223, 105, 77, 0.12));
+            box-shadow: 0 0 0 2px var(--badge-bg, rgba(158, 135, 236, 0.22));
         }
 
         &:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -325,30 +325,30 @@
 
 .cl-generate-btn {
     width: 100%;
-    padding: 0.65rem 0.85rem;
-    border: 1px solid var(--cl-text);
-    background: var(--cl-text);
-    color: var(--cl-panel) !important;
-    border-radius: 4px;
-    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    padding: 0.68rem 0.9rem;
+    border: none;
+    background: linear-gradient(135deg, #7b62d3 0%, #6046be 100%);
+    color: #ffffff !important;
+    border-radius: 8px;
+    font-family: var(--font-heading, 'Manrope', sans-serif);
     font-weight: 700;
-    font-size: 0.72rem;
-    letter-spacing: 0.05em;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     cursor: pointer;
+    box-shadow: 0 4px 14px rgba(115, 89, 202, 0.38);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     box-sizing: border-box;
     margin-top: 0.25rem;
 
     &:not(:disabled):hover {
-        background: var(--cl-accent);
-        border-color: var(--cl-accent);
+        background: linear-gradient(135deg, #8d73e6 0%, #6c51cc 100%);
         color: #ffffff !important;
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(223, 105, 77, 0.25);
+        box-shadow: 0 6px 18px rgba(115, 89, 202, 0.5);
     }
 
-    &:disabled { opacity: 0.45; cursor: not-allowed; }
+    &:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 }
 
 .cl-warn-card {
@@ -491,10 +491,4 @@
         padding: 0.75rem 0.5rem;
     }
 
-    .tiptap-prose {
-        padding: 1.25rem 1rem !important;
-        font-size: 0.88rem !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-    }
 }

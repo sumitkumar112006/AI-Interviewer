@@ -1,12 +1,13 @@
-import { SmokeyBackground, LoginForm } from "@/components/ui/login-form";
+import { ArrowRight } from "lucide-react";
+import { Component as WebShotButton } from "@/components/ui/web-shot-button";
 
-export default function DemoOne() {
+export default function WebShotButtonDemo() {
   return (
-    <main className="relative w-screen h-screen bg-gray-900">
-      <SmokeyBackground className="absolute inset-0" />
-      <div className="relative z-10 flex items-center justify-center w-full h-full p-4">
-        <LoginForm />
-      </div>
-    </main>
+    <div className="flex min-h-[420px] w-full items-center justify-center p-10">
+      <WebShotButton>
+        Explore components
+        <ArrowRight />
+      </WebShotButton>
+    </div>
   );
 }

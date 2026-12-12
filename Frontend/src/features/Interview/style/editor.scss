@@ -4,14 +4,14 @@
    ===================================================================== */
 
 // ── Design tokens ──────────────────────────────────────────────────────────
-$bg-dark:        var(--bg-main, #121513);
-$panel-dark:     var(--bg-sidebar, #171b18);
-$border-dim:     var(--border-color, rgba(243, 240, 233, 0.14));
-$border-mid:     var(--border-strong, rgba(243, 240, 233, 0.24));
-$accent-indigo:  var(--accent-color, #ef7b5d);
-$accent-cyan:    var(--accent-color, #ef7b5d);
-$text-white:     var(--text-primary, #f3f0e9);
-$text-muted:     var(--text-secondary, #bac1b8);
+$bg-dark:        var(--bg-main, #0f0d17);
+$panel-dark:     var(--bg-sidebar, #171424);
+$border-dim:     var(--border-color, rgba(255, 255, 255, 0.1));
+$border-mid:     var(--border-strong, rgba(167, 139, 250, 0.4));
+$accent-indigo:  var(--accent-color, #8067d5);
+$accent-cyan:    var(--accent-color, #8067d5);
+$text-white:     var(--text-primary, #f7f5fc);
+$text-muted:     var(--text-secondary, #cfcad9);
 
 // ── Editor Root ────────────────────────────────────────────────────────────
 .tiptap-editor-root {
@@ -21,13 +21,13 @@ $text-muted:     var(--text-secondary, #bac1b8);
     height: 100%;
     min-height: 0;
     flex: 1;
-    background: var(--bg-main, #121513);
+    background: var(--bg-main, #0f0d17);
     border-radius: 0.75rem;
     overflow: hidden;
 
     .light-theme &,
     [data-theme="light"] & {
-        background: #f9f8f5;
+        background: #f8f8fb;
     }
 }
 
@@ -38,8 +38,8 @@ $text-muted:     var(--text-secondary, #bac1b8);
     flex-wrap: wrap;
     gap: 0.25rem;
     padding: 0.55rem 0.85rem;
-    background: var(--bg-sidebar, #171b18);
-    border-bottom: 1px solid var(--border-color, rgba(243, 240, 233, 0.14));
+    background: var(--bg-sidebar, #171424);
+    border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
     flex-shrink: 0;
     position: sticky;
     top: 0;
@@ -48,9 +48,9 @@ $text-muted:     var(--text-secondary, #bac1b8);
 
     .light-theme &,
     [data-theme="light"] & {
-        background: #f4f1ea;
-        border-bottom: 1px solid rgba(27, 33, 28, 0.14);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+        background: #ffffff;
+        border-bottom: 1px solid #eeedf2;
+        box-shadow: 0 1px 3px rgba(17, 14, 34, 0.03);
     }
 }
 
@@ -75,28 +75,28 @@ $text-muted:     var(--text-secondary, #bac1b8);
     }
 
     &:hover:not(:disabled) {
-        background: rgba(239, 123, 93, 0.12);
-        border-color: rgba(239, 123, 93, 0.35);
-        color: #f3f0e9;
+        background: rgba(167, 139, 250, 0.14);
+        border-color: rgba(167, 139, 250, 0.35);
+        color: #f7f5fc;
 
         .light-theme &,
         [data-theme="light"] & {
-            background: rgba(223, 105, 77, 0.1);
-            border-color: rgba(223, 105, 77, 0.3);
-            color: #1b211c;
+            background: #f1eef9;
+            border-color: #d9d0ef;
+            color: #26232f;
         }
     }
 
     &.is-active {
-        background: rgba(239, 123, 93, 0.2);
-        border-color: rgba(239, 123, 93, 0.5);
-        color: var(--accent-color, #ef7b5d);
+        background: rgba(167, 139, 250, 0.22);
+        border-color: rgba(167, 139, 250, 0.5);
+        color: var(--accent-color, #a78bfa);
 
         .light-theme &,
         [data-theme="light"] & {
-            background: rgba(223, 105, 77, 0.15);
-            border-color: #df694d;
-            color: #df694d;
+            background: #ede8fa;
+            border-color: #7359ca;
+            color: #7359ca;
             font-weight: 600;
         }
     }
@@ -111,10 +111,10 @@ $text-muted:     var(--text-secondary, #bac1b8);
     }
 
     &.tiptap-clear-btn {
-        color: #ef7b5d;
+        color: #a78bfa;
         &:hover:not(:disabled) {
-            background: rgba(239, 123, 93, 0.15);
-            border-color: rgba(239, 123, 93, 0.4);
+            background: rgba(167, 139, 250, 0.18);
+            border-color: rgba(167, 139, 250, 0.45);
             color: #ffffff;
 
             .light-theme &,
@@ -156,9 +156,9 @@ $text-muted:     var(--text-secondary, #bac1b8);
         max-width: 135px;
         padding: 0 0.55rem;
         background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(243, 240, 233, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         border-radius: 0.4rem;
-        color: var(--text-primary, #f3f0e9);
+        color: var(--text-primary, #f7f5fc);
         font-size: 0.8rem;
         cursor: pointer;
         transition: all 0.15s ease;
@@ -166,33 +166,33 @@ $text-muted:     var(--text-secondary, #bac1b8);
         .light-theme &,
         [data-theme="light"] & {
             background: #ffffff;
-            border-color: rgba(27, 33, 28, 0.18);
-            color: #1b211c;
+            border-color: #e9e7ee;
+            color: #26232f;
         }
 
         &:hover, &.open, &.is-active {
-            background: rgba(239, 123, 93, 0.12);
-            border-color: rgba(239, 123, 93, 0.4);
-            color: #f3f0e9;
+            background: rgba(167, 139, 250, 0.14);
+            border-color: rgba(167, 139, 250, 0.4);
+            color: #f7f5fc;
 
             .light-theme &,
             [data-theme="light"] & {
-                background: rgba(223, 105, 77, 0.1);
-                border-color: #df694d;
-                color: #df694d;
+                background: #f1eef9;
+                border-color: #7359ca;
+                color: #7359ca;
             }
         }
 
         &.is-active {
-            background: rgba(239, 123, 93, 0.2);
-            border-color: rgba(239, 123, 93, 0.5);
-            color: #ef7b5d;
+            background: rgba(167, 139, 250, 0.22);
+            border-color: rgba(167, 139, 250, 0.5);
+            color: #c4b5fd;
 
             .light-theme &,
             [data-theme="light"] & {
-                background: rgba(223, 105, 77, 0.15);
-                border-color: #df694d;
-                color: #df694d;
+                background: #ede8fa;
+                border-color: #7359ca;
+                color: #7359ca;
             }
         }
 
@@ -251,8 +251,8 @@ $text-muted:     var(--text-secondary, #bac1b8);
         z-index: 100;
         width: 220px;
         max-height: 280px;
-        background: #171b18;
-        border: 1px solid rgba(243, 240, 233, 0.18);
+        background: #171424;
+        border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 0.6rem;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
         display: flex;
@@ -263,8 +263,8 @@ $text-muted:     var(--text-secondary, #bac1b8);
         .light-theme &,
         [data-theme="light"] & {
             background: #ffffff;
-            border-color: rgba(27, 33, 28, 0.18);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            border-color: #e9e7ee;
+            box-shadow: 0 10px 25px rgba(17, 14, 34, 0.1);
         }
 
         // Menu Size Variants
@@ -295,9 +295,9 @@ $text-muted:     var(--text-secondary, #bac1b8);
 
             .light-theme &,
             [data-theme="light"] & {
-                color: #697068;
-                border-bottom-color: rgba(27, 33, 28, 0.1);
-                background: #f4f1ea;
+                color: #615d6b;
+                border-bottom-color: #eeedf2;
+                background: #f8f6fc;
             }
         }
 
@@ -332,44 +332,44 @@ $text-muted:     var(--text-secondary, #bac1b8);
 
             .light-theme &,
             [data-theme="light"] & {
-                color: #1b211c;
+                color: #26232f;
             }
 
             &:hover {
-                background: rgba(239, 123, 93, 0.15);
-                color: #ef7b5d;
+                background: rgba(167, 139, 250, 0.16);
+                color: #c4b5fd;
 
                 .light-theme &,
                 [data-theme="light"] & {
-                    background: rgba(223, 105, 77, 0.1);
-                    color: #df694d;
+                    background: #f1eef9;
+                    color: #7359ca;
                 }
 
                 .item-menu-icon {
-                    color: #ef7b5d;
+                    color: #c4b5fd;
                     .light-theme &,
                     [data-theme="light"] & {
-                        color: #df694d;
+                        color: #7359ca;
                     }
                 }
             }
 
             &.selected {
-                background: rgba(239, 123, 93, 0.22);
-                color: #ef7b5d;
+                background: rgba(167, 139, 250, 0.24);
+                color: #c4b5fd;
                 font-weight: 600;
 
                 .light-theme &,
                 [data-theme="light"] & {
-                    background: rgba(223, 105, 77, 0.15);
-                    color: #df694d;
+                    background: #ede8fa;
+                    color: #7359ca;
                 }
 
                 .item-menu-icon {
-                    color: #ef7b5d;
+                    color: #c4b5fd;
                     .light-theme &,
                     [data-theme="light"] & {
-                        color: #df694d;
+                        color: #7359ca;
                     }
                 }
             }
@@ -774,16 +774,16 @@ $text-muted:     var(--text-secondary, #bac1b8);
 
 // ── Paint format (Copy formatting) active & cursor ─────────────────────────
 .tiptap-toolbar-btn.paint-format-active {
-    background: rgba(239, 123, 93, 0.25) !important;
-    border-color: var(--accent-color, #ef7b5d) !important;
-    color: var(--accent-color, #ef7b5d) !important;
-    box-shadow: 0 0 8px rgba(239, 123, 93, 0.35);
+    background: rgba(167, 139, 250, 0.25) !important;
+    border-color: var(--accent-color, #a78bfa) !important;
+    color: var(--accent-color, #c4b5fd) !important;
+    box-shadow: 0 0 8px rgba(167, 139, 250, 0.35);
 
     .light-theme &,
     [data-theme="light"] & {
-        background: rgba(223, 105, 77, 0.2) !important;
-        border-color: #df694d !important;
-        color: #df694d !important;
+        background: #ede8fa !important;
+        border-color: #7359ca !important;
+        color: #7359ca !important;
     }
 }
 
@@ -799,18 +799,22 @@ $text-muted:     var(--text-secondary, #bac1b8);
     min-height: 0;
     overflow-y: scroll !important;
     overflow-x: auto;
-    background: #121513;
+    background: #0f0d17;
     padding: 2.5rem 1rem 5rem 1rem;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     width: 100%;
     box-sizing: border-box;
     transition: background 0.25s ease;
 
+    @media (max-width: 840px) {
+        padding: 1rem 0.5rem 3.5rem 0.5rem;
+    }
+
     .light-theme &,
     [data-theme="light"] & {
-        background: #f9f8f5;
+        background: #f8f8fb;
     }
 
     &::-webkit-scrollbar {
@@ -818,28 +822,28 @@ $text-muted:     var(--text-secondary, #bac1b8);
         height: 10px;
     }
     &::-webkit-scrollbar-track {
-        background: #121513;
+        background: #0f0d17;
         .light-theme &,
         [data-theme="light"] & {
-            background: #f9f8f5;
+            background: #f8f8fb;
         }
     }
     &::-webkit-scrollbar-thumb {
-        background: #252c26;
+        background: #27223a;
         border-radius: 6px;
-        border: 2px solid #121513;
+        border: 2px solid #0f0d17;
 
         .light-theme &,
         [data-theme="light"] & {
-            background: #d8d3c5;
-            border: 2px solid #f9f8f5;
+            background: #d9d0ef;
+            border: 2px solid #f8f8fb;
         }
 
         &:hover {
-            background: #ef7b5d;
+            background: #8067d5;
             .light-theme &,
             [data-theme="light"] & {
-                background: #df694d;
+                background: #7359ca;
             }
         }
     }
@@ -1074,6 +1078,8 @@ $text-muted:     var(--text-secondary, #bac1b8);
     }
 
     .tiptap-a4-page {
+        zoom: 1 !important;
+        transform: none !important;
         width: 100% !important;
         max-width: 100% !important;
         min-height: auto !important;
@@ -1126,10 +1132,10 @@ $text-muted:     var(--text-secondary, #bac1b8);
         gap: 0.45rem;
         height: 30px;
         padding: 0 0.65rem;
-        background: rgba(239, 123, 93, 0.1);
-        border: 1px solid rgba(239, 123, 93, 0.3);
+        background: rgba(167, 139, 250, 0.14);
+        border: 1px solid rgba(167, 139, 250, 0.35);
         border-radius: 0.45rem;
-        color: var(--accent-color, #ef7b5d);
+        color: var(--accent-color, #c4b5fd);
         font-size: 0.78rem;
         font-weight: 600;
         cursor: pointer;
@@ -1138,39 +1144,39 @@ $text-muted:     var(--text-secondary, #bac1b8);
 
         .light-theme &,
         [data-theme="light"] & {
-            background: rgba(223, 105, 77, 0.1);
-            border-color: rgba(223, 105, 77, 0.3);
-            color: #df694d;
+            background: #f1eef9;
+            border-color: #d9d0ef;
+            color: #7359ca;
         }
 
         &:hover {
-            background: #ef7b5d;
-            border-color: #ef7b5d;
+            background: #8067d5;
+            border-color: #8067d5;
             color: #ffffff;
             transform: translateY(-1px);
-            box-shadow: 0 2px 8px rgba(239, 123, 93, 0.3);
+            box-shadow: 0 2px 8px rgba(128, 103, 213, 0.35);
 
             .light-theme &,
             [data-theme="light"] & {
-                background: #df694d;
-                border-color: #df694d;
+                background: #7359ca;
+                border-color: #7359ca;
                 color: #ffffff;
-                box-shadow: 0 2px 8px rgba(223, 105, 77, 0.25);
+                box-shadow: 0 2px 8px rgba(115, 89, 202, 0.25);
             }
         }
 
         &.is-playing {
-            background: #ef7b5d;
-            border-color: #df694d;
+            background: #8067d5;
+            border-color: #7359ca;
             color: #ffffff;
-            box-shadow: 0 0 14px rgba(239, 123, 93, 0.45);
+            box-shadow: 0 0 14px rgba(128, 103, 213, 0.45);
 
             .light-theme &,
             [data-theme="light"] & {
-                background: #df694d;
-                border-color: #c4553b;
+                background: #7359ca;
+                border-color: #6347bc;
                 color: #ffffff;
-                box-shadow: 0 2px 10px rgba(223, 105, 77, 0.3);
+                box-shadow: 0 2px 10px rgba(115, 89, 202, 0.3);
             }
         }
 
@@ -1239,8 +1245,8 @@ $text-muted:     var(--text-secondary, #bac1b8);
     flex-wrap: wrap;
     gap: 0.75rem;
     padding: 0.45rem 1rem;
-    background: #171b18;
-    border-bottom: 1px solid rgba(243, 240, 233, 0.18);
+    background: #171424;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
     backdrop-filter: blur(16px);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
     position: sticky;
@@ -1250,9 +1256,9 @@ $text-muted:     var(--text-secondary, #bac1b8);
 
     .light-theme &,
     [data-theme="light"] & {
-        background: #f4f1ea;
-        border-bottom: 1px solid rgba(27, 33, 28, 0.18);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        background: #ffffff;
+        border-bottom: 1px solid #eeedf2;
+        box-shadow: 0 4px 16px rgba(17, 14, 34, 0.06);
     }
 
     .audio-player-info {
@@ -1264,17 +1270,17 @@ $text-muted:     var(--text-secondary, #bac1b8);
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
-            color: #ef7b5d;
+            color: #c4b5fd;
             font-size: 0.8rem;
             font-weight: 600;
 
             .light-theme &,
             [data-theme="light"] & {
-                color: #df694d;
+                color: #7359ca;
             }
 
             .audio-pulse-icon {
-                color: #ef7b5d;
+                color: #a78bfa;
 
                 &.animating {
                     animation: audioPulse 1.5s ease-in-out infinite;
@@ -1305,9 +1311,9 @@ $text-muted:     var(--text-secondary, #bac1b8);
             height: 28px;
             padding: 0 0.65rem;
             background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(243, 240, 233, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 0.35rem;
-            color: #f3f0e9;
+            color: #f7f5fc;
             font-size: 0.75rem;
             font-weight: 600;
             cursor: pointer;
@@ -1316,51 +1322,51 @@ $text-muted:     var(--text-secondary, #bac1b8);
             .light-theme &,
             [data-theme="light"] & {
                 background: #ffffff;
-                border-color: rgba(27, 33, 28, 0.18);
-                color: #1b211c;
+                border-color: #e9e7ee;
+                color: #26232f;
             }
 
             &:hover {
-                background: rgba(239, 123, 93, 0.2);
-                border-color: rgba(239, 123, 93, 0.45);
+                background: rgba(167, 139, 250, 0.2);
+                border-color: rgba(167, 139, 250, 0.45);
                 color: #ffffff;
 
                 .light-theme &,
                 [data-theme="light"] & {
-                    background: rgba(223, 105, 77, 0.12);
-                    border-color: #df694d;
-                    color: #df694d;
+                    background: #f1eef9;
+                    border-color: #7359ca;
+                    color: #7359ca;
                 }
             }
 
             &.play-pause-btn {
-                background: rgba(239, 123, 93, 0.2);
-                border-color: rgba(239, 123, 93, 0.45);
-                color: #ef7b5d;
+                background: rgba(167, 139, 250, 0.2);
+                border-color: rgba(167, 139, 250, 0.45);
+                color: #c4b5fd;
 
                 .light-theme &,
                 [data-theme="light"] & {
-                    background: #df694d;
-                    border-color: #c4553b;
+                    background: #7359ca;
+                    border-color: #6347bc;
                     color: #ffffff;
                 }
 
                 &:hover {
-                    background: #ef7b5d;
+                    background: #8067d5;
                     color: #ffffff;
 
                     .light-theme &,
                     [data-theme="light"] & {
-                        background: #c4553b;
+                        background: #6347bc;
                     }
                 }
             }
 
             &.stop-btn {
-                color: #ef7b5d;
+                color: #f87171;
                 &:hover {
-                    background: rgba(239, 123, 93, 0.2);
-                    border-color: rgba(239, 123, 93, 0.4);
+                    background: rgba(239, 68, 68, 0.2);
+                    border-color: rgba(239, 68, 68, 0.4);
                     color: #ffffff;
 
                     .light-theme &,
@@ -1426,13 +1432,13 @@ $text-muted:     var(--text-secondary, #bac1b8);
                 }
 
                 &.active {
-                    background: #ef7b5d;
+                    background: #8067d5;
                     color: #ffffff;
-                    box-shadow: 0 1px 4px rgba(239, 123, 93, 0.4);
+                    box-shadow: 0 1px 4px rgba(128, 103, 213, 0.4);
 
                     .light-theme &,
                     [data-theme="light"] & {
-                        background: #df694d;
+                        background: #7359ca;
                         color: #ffffff;
                     }
                 }

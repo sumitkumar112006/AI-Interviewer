@@ -216,6 +216,7 @@ export function SmokeyBackground({
     };
 
     const handleMouseMove = (event: MouseEvent) => {
+      isHoveringRef.current = true;
       const rect = canvas.getBoundingClientRect();
       mousePosRef.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
@@ -224,6 +225,7 @@ export function SmokeyBackground({
 
     window.addEventListener("resize", handleResize, { passive: true });
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    document.addEventListener("mouseleave", handleMouseLeave, { passive: true });
     canvas.addEventListener("mouseenter", handleMouseEnter, { passive: true });
     canvas.addEventListener("mouseleave", handleMouseLeave, { passive: true });
 
@@ -237,6 +239,7 @@ export function SmokeyBackground({
       }
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseleave", handleMouseLeave);
       canvas.removeEventListener("mouseenter", handleMouseEnter);
       canvas.removeEventListener("mouseleave", handleMouseLeave);
 
@@ -257,8 +260,8 @@ export function SmokeyBackground({
   }, []);
 
   return (
-    <div className={`absolute inset-0 w-full h-full overflow-hidden ${className}`}>
-      <canvas ref={canvasRef} className="w-full h-full" />
+    <div className={`absolute inset-0 w-full h-full overflow-hidden pointer-events-none ${className}`}>
+      <canvas ref={canvasRef} className="w-full h-full pointer-events-none" />
     </div>
   );
 }

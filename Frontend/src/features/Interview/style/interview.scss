@@ -2,45 +2,45 @@
 
 .interview-page {
     position: relative;
-    --bg-main: #121513;
-    --panel: #171b18;
-    --panel-strong: #1c221d;
-    --card: #1c221d;
-    --card-subtle: #222922;
-    --border: rgba(243, 240, 233, 0.14);
-    --border-strong: rgba(243, 240, 233, 0.24);
-    --text: #f3f0e9;
-    --muted: #bac1b8;
-    --faint: #818a81;
-    --accent: #ef7b5d;
-    --accent-soft: rgba(239, 123, 93, 0.12);
-    --accent-glow: rgba(239, 123, 93, 0.22);
-    --success: #6e8e68;
-    --warning: #e5a93c;
-    --danger: #ef7b5d;
-    --field-bg: #141815;
-    --font-heading: 'Plus Jakarta Sans', sans-serif;
+    --bg-main: #0f0d17;
+    --panel: #171424;
+    --panel-strong: #1e1933;
+    --card: #171424;
+    --card-subtle: #1e1933;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(167, 139, 250, 0.4);
+    --text: #f7f5fc;
+    --muted: #cfcad9;
+    --faint: #a49eb5;
+    --accent: #8067d5;
+    --accent-soft: rgba(167, 139, 250, 0.14);
+    --accent-glow: rgba(167, 139, 250, 0.25);
+    --success: #6ee7b7;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --field-bg: #1b1828;
+    --font-heading: 'Manrope', sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
 
     .light-theme &,
     [data-theme="light"] & {
-        --bg-main: #f9f8f5;
-        --panel: #f4f1ea;
+        --bg-main: #f8f8fb;
+        --panel: #ffffff;
         --panel-strong: #ffffff;
         --card: #ffffff;
-        --card-subtle: #eae5db;
-        --border: rgba(27, 33, 28, 0.14);
-        --border-strong: rgba(27, 33, 28, 0.25);
-        --text: #1b211c;
-        --muted: #697068;
-        --faint: #9b9e96;
-        --accent: #df694d;
-        --accent-soft: rgba(223, 105, 77, 0.1);
-        --accent-glow: rgba(223, 105, 77, 0.2);
-        --success: #4a7c59;
-        --warning: #c7801a;
-        --danger: #df694d;
-        --field-bg: #fdfdfc;
+        --card-subtle: #f1eef9;
+        --border: #eeedf2;
+        --border-strong: #d9d0ef;
+        --text: #26232f;
+        --muted: #615d6b;
+        --faint: #9c98a8;
+        --accent: #7359ca;
+        --accent-soft: #f1eef9;
+        --accent-glow: rgba(115, 89, 202, 0.22);
+        --success: #059669;
+        --warning: #d97706;
+        --danger: #dc2626;
+        --field-bg: #ffffff;
     }
 
     width: 100%;
