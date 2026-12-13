@@ -36,7 +36,7 @@ const usageTrackingSchema = new Schema({
   interviewsLimit: { 
     type: Number, 
     required: true,
-    default: 3 
+    default: 5 
   },
   aiCreditsUsed: { 
     type: Number, 
@@ -46,7 +46,7 @@ const usageTrackingSchema = new Schema({
   aiCreditsLimit: { 
     type: Number, 
     required: true,
-    default: 20 
+    default: 10 
   }
 }, { timestamps: true });
 

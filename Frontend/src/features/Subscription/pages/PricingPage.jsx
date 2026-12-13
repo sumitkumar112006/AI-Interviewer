@@ -2,19 +2,36 @@ import React from 'react';
 import { PricingCards } from '../components/PricingCards';
 import { InvoicesTable } from '../components/InvoicesTable';
 import { useSubscription } from '../hooks/useSubscription';
+import { useAuth } from '../../Auth/hooks/useAuth';
 import PageLoading from '../../Shared/components/PageLoading';
 import '../style/pricing.scss';
 
 export const PricingPage = () => {
   const { subscriptionData, loading, fetchSubscription } = useSubscription();
+  const { usage: authUsage, fetchUsage } = useAuth();
 
   if (loading && !subscriptionData) {
     return <PageLoading message="Loading subscription plans..." />;
   }
 
   const usage = subscriptionData?.usage || {};
-  const currentPlan = subscriptionData?.plan || 'free';
+  const currentPlan = (subscriptionData?.plan || authUsage?.userPlan || 'free').toLowerCase();
   const planDetails = subscriptionData?.planDetails || {};
+
+  // Use live usage synced identically with Topbar (/api/subscriptions/me + /api/auth/usage)
+  const genLimit = usage.interviewsLimit ?? authUsage?.fullGenerations?.limit ?? 5;
+  const genUsed = usage.interviewsUsed ?? authUsage?.fullGenerations?.used ?? 0;
+
+  const aiTotalLimit = usage.aiCreditsLimit !== undefined
+    ? (usage.aiCreditsLimit + (usage.aiBonusCredits || 0))
+    : (authUsage?.aiAssistant?.limit ?? 10);
+  const aiUsed = usage.aiCreditsUsed ?? authUsage?.aiAssistant?.used ?? 0;
+  const aiRemaining = usage.aiCreditsRemaining ?? Math.max(0, aiTotalLimit - aiUsed);
+
+  const handlePlanChanged = () => {
+    fetchSubscription();
+    if (fetchUsage) fetchUsage();
+  };
 
   return (
     <div className="pricing-page-container">
@@ -29,7 +46,7 @@ export const PricingPage = () => {
         </p>
 
         {/* Pricing Cards with Toggle */}
-        <PricingCards onUpgradeSuccess={() => fetchSubscription()} />
+        <PricingCards onUpgradeSuccess={handlePlanChanged} />
       </div>
 
       {/* Current Active Plan & Usage Banner */}
@@ -41,24 +58,24 @@ export const PricingPage = () => {
           <div className="usage-text">
             <h4>Your Active Plan: {planDetails.name || currentPlan.toUpperCase()}</h4>
             <p>
-              {subscriptionData?.subscription?.currentPeriodEnd
+              {currentPlan !== 'free' && subscriptionData?.subscription?.currentPeriodEnd
                 ? `Renews on ${new Date(subscriptionData.subscription.currentPeriodEnd).toLocaleDateString('en-IN')}`
-                : 'Free tier access'}
+                : 'Free tier · Monthly reset'}
             </p>
           </div>
         </div>
 
         <div className="usage-stats-group">
           <div className="stat-item">
-            <div className="stat-label">Interviews Used</div>
+            <div className="stat-label">Generations Used (Monthly)</div>
             <div className="stat-val">
-              {usage.interviewsUsed || 0} / {usage.interviewsLimit || 3}
+              {genUsed} / {genLimit}
             </div>
           </div>
           <div className="stat-item">
-            <div className="stat-label">AI Credits Left</div>
+            <div className="stat-label">AI Credits Left (Daily)</div>
             <div className="stat-val" style={{ color: 'var(--accent)' }}>
-              {Math.max(0, (usage.aiCreditsLimit || 20) - (usage.aiCreditsUsed || 0) + (usage.aiBonusCredits || 0))}
+              {aiRemaining} / {aiTotalLimit}
             </div>
           </div>
         </div>

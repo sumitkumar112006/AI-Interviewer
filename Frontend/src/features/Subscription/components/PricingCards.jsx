@@ -28,9 +28,9 @@ const PLANS_CONFIG = [
     desc: 'Best for active job seekers looking for targeted interview prep.',
     priceMonthly: 99,
     priceYearly: 990, // 2 months free
-    originalPriceMonthly: 199,
-    originalPriceYearly: 1990,
-    discountBadge: '50% OFF',
+    originalPriceMonthly: null,
+    originalPriceYearly: 1188,
+    discountBadge: null,
     features: [
       '30 AI Mock Interviews / month',
       '50 AI Assistant Credits / day',
@@ -48,9 +48,9 @@ const PLANS_CONFIG = [
     desc: 'Full power for power candidates, career switchers & deep practice.',
     priceMonthly: 199,
     priceYearly: 1990, // 2 months free
-    originalPriceMonthly: 399,
-    originalPriceYearly: 3990,
-    discountBadge: '50% OFF',
+    originalPriceMonthly: null,
+    originalPriceYearly: 2388,
+    discountBadge: null,
     features: [
       '100 AI Mock Interviews / month',
       '150 AI Assistant Credits / day',
@@ -70,9 +70,6 @@ export const PricingCards = ({ onUpgradeSuccess }) => {
   const [billingCycle, setBillingCycle] = useState('MONTHLY');
   const [successModal, setSuccessModal] = useState(null);
   const [activePlanKeyProcessing, setActivePlanKeyProcessing] = useState(null);
-  const [timeLeft, setTimeLeft] = useState(300); // 5 mins in seconds (0:5:0)
-
-  // Plan Upgrade Confirmation Modal
   const [confirmModal, setConfirmModal] = useState({
     isOpen: false,
     title: '',
@@ -84,27 +81,6 @@ export const PricingCards = ({ onUpgradeSuccess }) => {
     loading: false,
     onConfirm: null
   });
-
-  // 5-minute looping countdown timer
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          return 300; // Automatically restart back to 5 minutes
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatCountdown = (totalSeconds) => {
-    const h = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
-    const m = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
-    const s = String(totalSeconds % 60).padStart(2, '0');
-    return `${h}:${m}:${s}`;
-  };
 
   const currentPlan = subscriptionData?.plan || user?.plan || 'free';
 
@@ -197,16 +173,6 @@ export const PricingCards = ({ onUpgradeSuccess }) => {
           Yearly
         </span>
         <span className="discount-pill">2 Months Free 🎉</span>
-      </div>
-
-      {/* Special Limited Offer Countdown Timer Banner (Red) */}
-      <div className="special-offer-timer-banner">
-        <span className="timer-icon">🔥</span>
-        <span className="timer-label">LIMITED TIME DISCOUNT ENDS IN:</span>
-        <span className="timer-countdown">
-          {formatCountdown(timeLeft)}
-        </span>
-        <span className="timer-badge">FLASH 50% OFF</span>
       </div>
 
       {/* Pricing Cards Grid */}

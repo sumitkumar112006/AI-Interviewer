@@ -355,9 +355,12 @@ class SubscriptionService {
   }
 
   /**
-   * Get user subscription status and usage tracking (linking strictly to active subscription ID)
+   * Get user subscription status and usage tracking (always aligned with PLANS + live MongoDB/Redis usage)
    */
   async getUserSubscriptionAndUsage(userId) {
+    const { getUserGenCredits } = require('../middleware/rateLimiter.middleware');
+    const { getRedisClient } = require('../config/redis');
+
     const activeSub = await Subscription.findOne({
       userId,
       status: { $in: ['ACTIVE', 'active', 'GRACE_PERIOD'] }
@@ -365,47 +368,62 @@ class SubscriptionService {
 
     const user = await userModel.findById(userId).select('plan customBonusCredits customAiBonusCredits generationsUsed generationsResetAt');
 
-    const currentPlanKey = activeSub?.plan || user?.plan || 'free';
-
-    // Fetch dynamic plan document
+    const currentPlanKey = (activeSub?.plan || user?.plan || 'free').toLowerCase();
     const planDoc = await SubscriptionPlan.findOne({ planKey: currentPlanKey, isActive: true });
     const fallbackConfig = PLANS[currentPlanKey.toUpperCase()] || PLANS.FREE;
 
-    const generationLimit = planDoc?.generationLimit ?? fallbackConfig.generationLimit;
-    const aiCreditsLimit = planDoc?.aiCreditsLimit ?? fallbackConfig.aiCreditsLimit;
+    // Authoritative tier limits come from PLANS so stale DB/UsageTracking docs never show outdated numbers
+    const generationLimit = fallbackConfig.generationLimit;
+    const aiCreditsLimit = fallbackConfig.aiCreditsLimit;
 
-    // Filter usage strictly by subscriptionId when active subscription exists
-    let usage = null;
-    if (activeSub?._id) {
-      usage = await UsageTracking.findOne({
-        userId,
-        subscriptionId: activeSub._id
-      }).sort({ periodStart: -1 });
+    // 1. Live generation credits (matches Topbar /api/auth/usage 1:1)
+    let genCredits = null;
+    if (user) {
+      genCredits = await getUserGenCredits({
+        _id: user._id,
+        id: user._id.toString(),
+        plan: currentPlanKey
+      });
     }
 
-    if (!usage) {
-      const now = new Date();
-      usage = await UsageTracking.findOne({
-        userId,
-        periodEnd: { $gte: now }
-      }).sort({ periodStart: -1 });
-    }
+    // 2. Live daily AI Assistant usage from Redis (matches Topbar /api/auth/usage 1:1)
+    let liveAiUsed = 0;
+    try {
+      const redis = getRedisClient();
+      if (redis && (redis.status === 'ready' || redis.status === 'connect')) {
+        const aiVal = await redis.get(`ratelimit:ai-assistant:user:${userId.toString()}`);
+        liveAiUsed = parseInt(aiVal || '0', 10) || 0;
+      }
+    } catch {}
+
+    const genBonus = user?.customBonusCredits ?? 0;
+    const aiBonus = user?.customAiBonusCredits !== undefined ? user.customAiBonusCredits : (genBonus * 3);
+    const totalGenLimit = genCredits?.limit ?? Math.max(0, generationLimit + genBonus);
+    const totalGenUsed = genCredits?.used ?? user?.generationsUsed ?? 0;
 
     return {
       plan: currentPlanKey,
-      planDetails: planDoc || fallbackConfig,
+      planDetails: {
+        ...fallbackConfig,
+        ...(planDoc && typeof planDoc.toObject === 'function' ? planDoc.toObject() : {}),
+        generationLimit,
+        aiCreditsLimit,
+        features: fallbackConfig.features
+      },
       subscription: activeSub || {
         status: 'ACTIVE',
-        plan: 'free',
+        plan: currentPlanKey,
         currentPeriodEnd: user?.generationsResetAt || null
       },
       usage: {
-        interviewsUsed: usage?.interviewsUsed ?? user?.generationsUsed ?? 0,
-        interviewsLimit: usage?.interviewsLimit ?? generationLimit,
-        aiCreditsUsed: usage?.aiCreditsUsed ?? 0,
-        aiCreditsLimit: usage?.aiCreditsLimit ?? aiCreditsLimit,
-        bonusCredits: user?.customBonusCredits ?? 0,
-        aiBonusCredits: user?.customAiBonusCredits ?? 0
+        interviewsUsed: totalGenUsed,
+        interviewsLimit: totalGenLimit,
+        interviewsRemaining: Math.max(0, totalGenLimit - totalGenUsed),
+        aiCreditsUsed: liveAiUsed,
+        aiCreditsLimit,
+        aiCreditsRemaining: Math.max(0, (aiCreditsLimit + aiBonus) - liveAiUsed),
+        bonusCredits: genBonus,
+        aiBonusCredits: aiBonus
       }
     };
   }

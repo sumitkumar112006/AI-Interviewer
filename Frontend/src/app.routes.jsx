@@ -19,6 +19,7 @@ const Resume = lazy(() => import("./features/Interview/pages/Resume"));
 const CoverLetter = lazy(() => import("./features/Interview/pages/CoverLetter"));
 const ComingSoon = lazy(() => import("./features/Interview/pages/ComingSoon"));
 const AllReports = lazy(() => import("./features/Interview/pages/AllReports"));
+const PricingPage = lazy(() => import("./features/Subscription/pages/PricingPage"));
 
 // Lazy-loaded Footer & Informational Routes
 const PrivacyPolicy = lazy(() => import("./features/Footer/pages/PrivacyPolicy"));
@@ -49,7 +50,14 @@ export const router = createBrowserRouter([
     { path: "/admin-login-secret", element: withSuspense(AdminLogin) },
 
     // Public / Adaptive Informational Routes
-    { path: "/pricing", element: <RootIndex /> },
+    {
+        path: "/pricing",
+        element: (
+            <Suspense fallback={<PageLoading title="Loading Plans..." />}>
+                <AdaptiveRoute Component={PricingPage} />
+            </Suspense>
+        )
+    },
     { path: "/about-us", element: <AdaptiveRoute Component={AboutUs} /> },
     { path: "/contact-us", element: <AdaptiveRoute Component={ContactUs} /> },
     { path: "/help-support", element: <AdaptiveRoute Component={HelpSupport} /> },
@@ -89,7 +97,8 @@ export const router = createBrowserRouter([
             { path: "resume/:interviewId", element: withSuspense(Resume) },
             { path: "cover-letter/:interviewId", element: withSuspense(CoverLetter) },
             { path: "coming-soon", element: withSuspense(ComingSoon) },
-            { path: "reports", element: withSuspense(AllReports) }
+            { path: "reports", element: withSuspense(AllReports) },
+            { path: "plans", element: withSuspense(PricingPage) }
         ]
     }
 ]);
