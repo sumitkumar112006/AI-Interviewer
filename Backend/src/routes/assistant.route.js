@@ -1,6 +1,7 @@
 const express = require('express');
 const authMiddleware = require('../middleware/auth.middleware');
 const { createTieredRateLimiter } = require('../middleware/rateLimiter.middleware');
+const { PLANS } = require('../constants/plans.constants');
 const { enforceFeatureAccess } = require('../middleware/appSettings.middleware');
 const { createModerationFilter } = require('../middleware/moderation.middleware');
 const {
@@ -14,7 +15,11 @@ const assistantRouter = express.Router();
 const aiAssistantTieredLimiter = createTieredRateLimiter({
     prefix: 'ratelimit:ai-assistant',
     windowSeconds: 86400, // 24-hour daily limit
-    limits: { free: 500, pro: 500, premium: 500 },
+    limits: {
+        free: PLANS?.FREE?.aiCreditsLimit ?? 10,
+        pro: PLANS?.PRO?.aiCreditsLimit ?? 50,
+        premium: PLANS?.PREMIUM?.aiCreditsLimit ?? 150
+    },
     bonusMultiplier: 3,
     message: 'AI Assistant daily limit reached for your plan.'
 });

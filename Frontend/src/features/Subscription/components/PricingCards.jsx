@@ -14,8 +14,8 @@ const PLANS_CONFIG = [
     originalPriceYearly: null,
     discountBadge: null,
     features: [
-      '3 AI Mock Interviews / month',
-      '20 AI Credits',
+      '5 AI Mock Interviews / month',
+      '10 AI Assistant Credits / day',
       'Standard Feedback & Scoring',
       'Basic Resume Template',
       'Community Support'
@@ -32,8 +32,8 @@ const PLANS_CONFIG = [
     originalPriceYearly: 1990,
     discountBadge: '50% OFF',
     features: [
-      '10 AI Mock Interviews / month',
-      '50 AI Credits',
+      '30 AI Mock Interviews / month',
+      '50 AI Assistant Credits / day',
       'In-depth Detailed Feedback & Analysis',
       'ATS Resume Builder & Live Editor',
       'AI Cover Letter Generator',
@@ -52,8 +52,8 @@ const PLANS_CONFIG = [
     originalPriceYearly: 3990,
     discountBadge: '50% OFF',
     features: [
-      '25 AI Mock Interviews / month',
-      '100 AI Credits',
+      '100 AI Mock Interviews / month',
+      '150 AI Assistant Credits / day',
       'All Pro Features Included',
       'Full Behavioral & Technical Deep Dives',
       'Company & Role Tailored Questions',

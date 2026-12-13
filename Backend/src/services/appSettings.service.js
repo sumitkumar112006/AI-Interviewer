@@ -53,8 +53,8 @@ const DEFAULT_APP_SETTINGS = Object.freeze({
         allowedProviders: Object.freeze(['auto', 'groq', 'gemini', 'openrouter'])
     }),
     generationLimits: Object.freeze({
-        freeTierMonthlyQuota: 2,
-        freeTierDailyAssistantLimit: 50
+        freeTierMonthlyQuota: 5,
+        freeTierDailyAssistantLimit: 10
     })
 });
 

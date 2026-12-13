@@ -841,8 +841,13 @@ async function getUserUsageController(req, res) {
         const genBonus = user.customBonusCredits || 0;
         const aiBonus = user.customAiBonusCredits !== undefined ? user.customAiBonusCredits : (genBonus * 3);
 
-        const aiLimits = { free: 500, pro: 500, premium: 500 };
-        const aiLimit = Math.max(0, (aiLimits[userPlan] || 500) + aiBonus);
+        const { PLANS } = require('../constants/plans.constants');
+        const aiLimits = {
+            free: PLANS?.FREE?.aiCreditsLimit ?? 10,
+            pro: PLANS?.PRO?.aiCreditsLimit ?? 50,
+            premium: PLANS?.PREMIUM?.aiCreditsLimit ?? 150
+        };
+        const aiLimit = Math.max(0, (aiLimits[userPlan] ?? aiLimits.free) + aiBonus);
 
         // AI assistant usage — still from Redis (daily limit, key matches rate limiter)
         let aiUsed = 0;

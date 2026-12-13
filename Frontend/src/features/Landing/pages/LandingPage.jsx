@@ -389,9 +389,9 @@ export default function LandingPage() {
         <section id="plans" className="plans-section" aria-labelledby="plans-title">
           <div className="section-heading" data-reveal><p className="eyebrow">Choose your pace</p><h2 id="plans-title">Start small.<br /><em>Keep going.</em></h2></div>
           <div className="plan-lines" data-reveal>
-            <div className="plan-line"><div><span>Free</span><small>For getting unstuck</small></div><strong>₹0 <small>/ month</small></strong><span>3 practice sessions</span><Link to="/register" className="plan-link">Begin <ArrowRight size={15} /></Link></div>
-            <div className="plan-line is-featured"><div><span>Pro</span><small>For an active search</small></div><strong>₹99 <small>/ month</small></strong><span>Resume studio + 10 sessions</span><Link to="/register" className="plan-link cta-sparkle">Choose Pro <ArrowRight size={15} /></Link></div>
-            <div className="plan-line"><div><span>Premium</span><small>For senior loops</small></div><strong>₹199 <small>/ month</small></strong><span>Deep dives + 25 sessions</span><Link to="/register" className="plan-link">Go further <ArrowRight size={15} /></Link></div>
+            <div className="plan-line"><div><span>Free</span><small>For getting unstuck</small></div><strong>₹0 <small>/ month</small></strong><span>5 practice sessions</span><Link to="/register" className="plan-link">Begin <ArrowRight size={15} /></Link></div>
+            <div className="plan-line is-featured"><div><span>Pro</span><small>For an active search</small></div><strong>₹99 <small>/ month</small></strong><span>Resume studio + 30 sessions</span><Link to="/register" className="plan-link cta-sparkle">Choose Pro <ArrowRight size={15} /></Link></div>
+            <div className="plan-line"><div><span>Premium</span><small>For senior loops</small></div><strong>₹199 <small>/ month</small></strong><span>Deep dives + 100 sessions</span><Link to="/register" className="plan-link">Go further <ArrowRight size={15} /></Link></div>
           </div>
         </section>
 

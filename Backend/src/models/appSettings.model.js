@@ -117,13 +117,13 @@ const appSettingsSchema = new Schema({
     generationLimits: {
         freeTierMonthlyQuota: {
             type: Number,
-            default: 2,
+            default: 5,
             min: 0,
             max: 100
         },
         freeTierDailyAssistantLimit: {
             type: Number,
-            default: 50,
+            default: 10,
             min: 0,
             max: 1000
         }
