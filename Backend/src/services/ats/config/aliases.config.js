@@ -38,10 +38,40 @@ const CANONICAL_ALIASES = {
     'ts': 'typescript',
     'typescript': 'typescript',
     'tailwind': 'tailwindcss',
+    'tailwind css': 'tailwindcss',
     'tailwind.css': 'tailwindcss',
     'tailwindcss': 'tailwindcss',
+    'html': 'html',
     'html5': 'html',
+    'css': 'css',
     'css3': 'css',
+    'styled components': 'styledcomponents',
+    'styled-components': 'styledcomponents',
+    'webpack': 'webpack',
+    'babel': 'babel',
+    'npm': 'npm',
+    'yarn': 'yarn',
+    'redux': 'redux',
+    'graphql': 'graphql',
+    'rest': 'rest',
+    'rest api': 'rest',
+    'rest apis': 'rest',
+    'restful': 'rest',
+    'restful api': 'rest',
+    'restful apis': 'rest',
+    'restful services': 'rest',
+    'jest': 'jest',
+    'cypress': 'cypress',
+    'playwright': 'playwright',
+    'web performance': 'webperformance',
+    'web performance optimization': 'webperformance',
+    'ssr': 'ssr',
+    'server-side rendering': 'ssr',
+    'ssg': 'ssg',
+    'static site generation': 'ssg',
+    'vercel': 'vercel',
+    'serverless': 'serverless',
+    'serverless functions': 'serverless',
 
     // ── Software: Backend & Languages ──
     'node': 'nodejs',
@@ -97,6 +127,9 @@ const CANONICAL_ALIASES = {
     'ansible': 'ansible',
     'ci/cd': 'cicd',
     'cicd': 'cicd',
+    'continuous integration': 'cicd',
+    'git': 'git',
+    'version control': 'git',
     'github actions': 'githubactions',
 
     // ── AI / ML ──
@@ -228,23 +261,26 @@ const TECH_CATALOG = {
     // 💻 Software Engineering
     PROGRAMMING_LANGUAGE: [
         'javascript', 'typescript', 'python', 'java', 'c++', 'c#', 'golang', 'go',
-        'ruby', 'php', 'rust', 'swift', 'kotlin', 'scala', 'c', 'dart', 'shell', 'bash', 'r'
+        'ruby', 'php', 'rust', 'swift', 'kotlin', 'scala', 'c', 'dart', 'shell', 'bash', 'r',
+        'html', 'html5', 'css', 'css3'
     ],
     FRAMEWORK: [
         'react', 'reactjs', 'vue', 'vuejs', 'angular', 'nextjs', 'next.js', 'nuxtjs',
         'express', 'expressjs', 'fastapi', 'django', 'flask', 'springboot', 'spring boot',
-        'nest.js', 'nestjs', 'rails', 'laravel', 'asp.net', 'flutter', 'react native'
+        'nest.js', 'nestjs', 'rails', 'laravel', 'asp.net', 'flutter', 'react native',
+        'tailwind', 'tailwind css', 'tailwindcss', 'styled components', 'redux', 'graphql', 'rest', 'rest api', 'rest apis'
     ],
     DATABASE: [
         'postgresql', 'postgres', 'mongodb', 'mongo', 'mysql', 'redis', 'elasticsearch',
         'sqlite', 'cassandra', 'dynamodb', 'mariadb', 'oracle', 'sql server', 'mssql', 'prisma', 'neo4j'
     ],
     CLOUD: [
-        'aws', 'azure', 'gcp', 'google cloud', 'amazon web services', 'serverless', 'lambda', 's3', 'ec2', 'cloud architecture'
+        'aws', 'azure', 'gcp', 'google cloud', 'amazon web services', 'serverless', 'lambda', 's3', 'ec2', 'cloud architecture', 'vercel'
     ],
     DEVOPS: [
-        'docker', 'kubernetes', 'k8s', 'terraform', 'ci/cd', 'cicd', 'github actions',
-        'jenkins', 'ansible', 'helm', 'grafana', 'prometheus', 'nginx', 'linux'
+        'docker', 'kubernetes', 'k8s', 'terraform', 'ci/cd', 'cicd', 'continuous integration', 'github actions',
+        'jenkins', 'ansible', 'helm', 'grafana', 'prometheus', 'nginx', 'linux',
+        'git', 'version control', 'webpack', 'babel', 'npm', 'yarn', 'jest', 'cypress', 'playwright', 'web performance', 'ssr', 'ssg'
     ],
     AI_ML: [
         'llm', 'rag', 'langchain', 'llamaindex', 'pytorch', 'tensorflow', 'keras',

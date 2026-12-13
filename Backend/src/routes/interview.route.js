@@ -29,6 +29,17 @@ const checkInterviewReportsAccess = enforceFeatureAccess('interviewReports');
 const checkResumeGenerationAccess = enforceFeatureAccess('resumeGeneration');
 const checkAiAssistantAccess = enforceFeatureAccess('aiAssistant');
 
+function handleImageUploadMiddleware(req, res, next) {
+    upload.uploadImage.single('image')(req, res, (err) => {
+        if (err) {
+            return res.status(400).json({
+                message: err.message || 'Invalid image upload request.',
+            });
+        }
+        next();
+    });
+}
+
 const interviewModerationFilter = createModerationFilter({ fields: ['jobDescription', 'selfDescription'], contentType: 'interview_request' });
 const resumeEditModerationFilter = createModerationFilter({ fields: ['selectedText', 'prompt'], contentType: 'resume_edit' });
 
@@ -85,12 +96,23 @@ interviewRouter.delete('/:interviewReportId', authMidleware.authUser, interviewC
 // Update resume HTML content
 interviewRouter.put('/resume/:interviewReportId', authMidleware.authUser, checkResumeGenerationAccess, interviewController.updateResumeHtmlController)
 
+// Compress and upload resume/cover-letter photo to Supabase Storage (and persist URL on InterviewReport)
+interviewRouter.post('/resume/photo', authMidleware.authUser, handleImageUploadMiddleware, interviewController.uploadResumePhotoController)
+interviewRouter.post('/resume/photo/:interviewReportId', authMidleware.authUser, handleImageUploadMiddleware, interviewController.uploadResumePhotoController)
+
 /**
  * @route POST /api/interview/resume/ats-score/:interviewReportId
  * @description Dynamically calculates and saves ATS match score comparing resume against target JD
  * @access private
  */
 interviewRouter.post('/resume/ats-score/:interviewReportId', authMidleware.authUser, interviewController.calculateResumeAtsScoreController)
+
+/**
+ * @route POST /api/interview/resume/ats-improvements/:interviewReportId
+ * @description Extracts local ATS diagnostics, context upgrades, weak bullets, and deterministic score gains
+ * @access private
+ */
+interviewRouter.post('/resume/ats-improvements/:interviewReportId', authMidleware.authUser, interviewController.getResumeAtsImprovementsController)
 
 // Update interview progress (questions responses, roadmap tasks)
 interviewRouter.put('/progress/:interviewId', authMidleware.authUser, interviewController.updateInterviewProgressController)

@@ -235,6 +235,11 @@ const mongooseInterviewReportSchema = z.object({
     technicalQuestions: z.array(questionSchema).min(1),
     behavioralQuestion: z.array(questionSchema).min(1),
     skillGaps: z.array(skillGapSchema),
+    jdKeywords: z.array(z.object({
+        name: z.string(),
+        category: z.string().default("TECHNICAL_SKILLS"),
+        isMandatory: z.boolean().default(false)
+    })).optional().default([]),
     detectedSkills: z.array(detectedSkillSchema).optional(),
     preparationPlan: z.array(
         z.object({
@@ -545,6 +550,22 @@ function normalizeInterviewReport(rawReport) {
         })).filter(sk => sk.name)
         : [];
 
+    const normalizedJdKeywords = Array.isArray(rawReport?.jdKeywords)
+        ? rawReport.jdKeywords
+            .map(kw => {
+                if (typeof kw === 'string') {
+                    return { name: kw.trim(), category: 'TECHNICAL_SKILLS', isMandatory: false };
+                }
+                return {
+                    name: String(kw?.name ?? kw?.keyword ?? kw?.skill ?? '').trim(),
+                    category: String(kw?.category ?? 'TECHNICAL_SKILLS').trim() || 'TECHNICAL_SKILLS',
+                    isMandatory: Boolean(kw?.isMandatory ?? kw?.required ?? false)
+                };
+            })
+            .filter(kw => kw.name)
+            .slice(0, 35)
+        : [];
+
     return {
         developerTitle: String(rawReport?.developerTitle ?? rawReport?.title ?? rawReport?.Title ?? "Full-Stack Developer").trim() || "Full-Stack Developer",
         matchScore: typeof rawReport?.matchScore === "number" ? rawReport.matchScore : 75,
@@ -559,6 +580,7 @@ function normalizeInterviewReport(rawReport) {
             fallbackAnswer: "Use a concise STAR-style example (Situation, Task, Action, Result) that shows your actions, reasoning, and measurable outcome.",
         }),
         skillGaps: normalizeSkillGapArray(rawReport?.skillGaps),
+        jdKeywords: normalizedJdKeywords,
         detectedSkills: normalizedDetectedSkills,
         preparationPlan: normalizedPreparationPlan,
     };
@@ -1041,6 +1063,7 @@ Rules:
   - technicalQuestions
   - behavioralQuestion
   - skillGaps
+  - jdKeywords
   - detectedSkills
   - preparationPlan
 - Provide exactly 5 technicalQuestions.
@@ -1050,6 +1073,7 @@ Rules:
 - CRITICAL: technicalQuestions and behavioralQuestion MUST EACH HAVE NON-EMPTY 'question', 'intention', AND 'answer'.
 - 'answer' must be a detailed, comprehensive model answer (2-4 sentences) explaining exactly what a top candidate should say demonstrating high technical depth, trade-offs, and best practices. NEVER return an empty string "" for answer.
 - detectedSkills must evaluate candidate's actual knowledge percentage (0-100%) for each major tech stack based on listed projects, experience, technical answers, and skill gaps.
+- jdKeywords must extract 10-25 key technical tools, languages, frameworks, libraries, cloud services, databases, protocols, or core domain methodologies from the Target Job Description (including newer/niche stack items like BullMQ, LangGraph, Drizzle, OpenTelemetry, etc.) with category ("PROGRAMMING_LANGUAGE" | "FRAMEWORK" | "DATABASE" | "CLOUD" | "DEVOPS" | "DOMAIN" | "TECHNICAL_SKILLS") and isMandatory (true if explicitly required/must-have, false if preferred/nice-to-have).
 - technicalQuestions must be an array of objects.
 - behavioralQuestion must be an array of objects.
 - skillGaps must be an array of objects.
@@ -1080,6 +1104,13 @@ Expected format:
     {
       "skill": "...",
       "severity": "low"
+    }
+  ],
+  "jdKeywords": [
+    {
+      "name": "Node.js",
+      "category": "FRAMEWORK",
+      "isMandatory": true
     }
   ],
   "detectedSkills": [

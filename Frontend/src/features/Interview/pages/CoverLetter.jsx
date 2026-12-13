@@ -353,6 +353,7 @@ const CoverLetter = () => {
                         <ResumeEditor
                             key={interviewId}
                             ref={editorRef}
+                            interviewId={interviewId}
                             initialHtml={htmlContent}
                             placeholder="Your cover letter will appear here."
                             onChange={() => setIsDirty(true)}

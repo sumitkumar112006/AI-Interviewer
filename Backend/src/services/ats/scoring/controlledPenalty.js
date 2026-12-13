@@ -21,6 +21,16 @@ function calculateControlledPenalty(mandatoryMatches = []) {
     let totalWeight = 0;
 
     for (const match of mandatoryMatches) {
+        // Skills/requirements already present in the resume (e.g. score >= 0.35 in SKILLS/SUMMARY)
+        // are already penalized in their category buckets; avoid triple-penalizing them globally.
+        const matchScore = match.score || 0;
+        if (matchScore >= 0.35) {
+            // Count only weight baseline without adding artificial deficit for already-matched skills
+            const baseWeight = match.criticality === 'CRITICAL' ? 1.5 : match.criticality === 'HIGH' ? 1.2 : 1.0;
+            totalWeight += baseWeight;
+            continue;
+        }
+
         // Critical requirements weigh 1.5x, High weighs 1.2x, others 1.0x
         let weight = 1.0;
         if (match.criticality === 'CRITICAL') weight = 1.5;
@@ -28,8 +38,8 @@ function calculateControlledPenalty(mandatoryMatches = []) {
 
         totalWeight += weight;
 
-        // Deficit: 1.0 - achievedScore (0.0 means fully met, 1.0 means completely missing)
-        const deficit = Math.max(0, 1.0 - (match.score || 0));
+        // Apply penalty only for missing (0) or negligible (< 0.35) mandatory requirements
+        const deficit = Math.max(0, 1.0 - matchScore);
         totalDeficit += deficit * weight;
     }
 

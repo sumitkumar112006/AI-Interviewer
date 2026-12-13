@@ -112,7 +112,7 @@ const getChatStorageKey = (uid) => uid ? `kivi_chat_history_${uid}` : 'kivi_chat
  * Prevents re-rendering and re-parsing markdown for already finished messages during streaming.
  * Displays only clean conversational assistant output (messageForUser) and verified learning resources.
  */
-const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg }) {
+const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg, onApply, onReject, isApplied, isRejected, showApplyControls }) {
     // Memoize rendered HTML so static messages parse markdown only once
     const renderedHtml = useMemo(() => {
         const displayText = msg.sender === 'ai' ? cleanUserFacingText(msg.text) : msg.text;
@@ -177,6 +177,51 @@ const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg }) {
                                 <div className="kivi-streaming-footer-pill">
                                     <Orb state="working" variant="gyro" size={13} className="streaming-footer-orb" />
                                     <span>Thinking...</span>
+                                </div>
+                            )}
+
+                            {showApplyControls && msg.suggestedSnippet && !msg.isStreaming && (
+                                <div className="kivi-msg-actions" style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+                                    {isApplied ? (
+                                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981' }}>Applied to Resume</span>
+                                    ) : isRejected ? (
+                                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8' }}>Dismissed</span>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => onApply?.(msg.id, msg.suggestedSnippet, msg.targetText)}
+                                                style={{
+                                                    padding: '4px 10px',
+                                                    borderRadius: '6px',
+                                                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                                                    background: 'rgba(16, 185, 129, 0.16)',
+                                                    color: '#6ee7b7',
+                                                    fontSize: '0.74rem',
+                                                    fontWeight: 600,
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                Apply to Resume
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => onReject?.(msg.id)}
+                                                style={{
+                                                    padding: '4px 10px',
+                                                    borderRadius: '6px',
+                                                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                                                    background: 'transparent',
+                                                    color: '#cbd5e1',
+                                                    fontSize: '0.74rem',
+                                                    fontWeight: 500,
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                Dismiss
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
                             )}
 
@@ -765,11 +810,13 @@ export function KiviAiAssistant() {
         // Start smooth rendering loop
         startSmoothStreamDrain(aiMsgId);
 
-        // Data Minimization: Capture live HTML only when the user prompt or action targets resume editing
+        // Data Minimization: Capture live HTML when on resume editor route or when prompt targets resume editing
+        const isResumeRoute = typeof window !== 'undefined' && /\/resume/i.test(window.location.pathname);
         const isResumeAction = Boolean(
+            isResumeRoute ||
             actionPreset ||
             activeSnippet ||
-            /(?:resume|rewrite|rephrase|bullet|experience|summary|skills|ats|tailor|update|edit)/i.test(messageToSend)
+            /(?:resume|rewrite|rephrase|bullet|experience|summary|project|skills|education|certification|shorten|grammar|improve|ats|tailor|change|replace|update|edit|add|remove)/i.test(messageToSend)
         );
 
         const currentResumeHtml = isResumeAction && typeof window.__KIVI_GET_CURRENT_RESUME_HTML__ === 'function' 
@@ -783,6 +830,7 @@ export function KiviAiAssistant() {
                 selectedText: activeSnippet || '',
                 action: actionPreset || '',
                 instruction: messageToSend,
+                currentRoute: typeof window !== 'undefined' ? window.location.pathname : '',
                 currentResumeHtml,
                 signal: abortControllerRef.current.signal,
                 onStatus: (statusData) => {
@@ -809,7 +857,19 @@ export function KiviAiAssistant() {
                             ? window.__KIVI_GET_CURRENT_RESUME_HTML__()
                             : (currentResumeHtml || '');
 
-                        const diffRes = TrackUpdatePart(currentLiveHtml, data.ResumeUpdations, data.targetText, data.targetSection);
+                        let inferredSection = data.targetSection || null;
+                        if (!inferredSection && messageToSend) {
+                            const lowerMsg = messageToSend.toLowerCase();
+                            if (/\b(summary|profile|about me|objective)\b/i.test(lowerMsg)) inferredSection = 'SUMMARY';
+                            else if (/\b(work experience|experience|work history|employment|internship|job)\b/i.test(lowerMsg)) inferredSection = 'EXPERIENCE';
+                            else if (/\b(project|projects)\b/i.test(lowerMsg)) inferredSection = 'PROJECTS';
+                            else if (/\b(skill|skills|tech stack|technologies)\b/i.test(lowerMsg)) inferredSection = 'SKILLS';
+                            else if (/\b(education|degree|university|college)\b/i.test(lowerMsg)) inferredSection = 'EDUCATION';
+                            else if (/\b(certification|certifications|certificate|license)\b/i.test(lowerMsg)) inferredSection = 'CERTIFICATIONS';
+                            else if (/\b(achievement|achievements|award|awards|hackathon)\b/i.test(lowerMsg)) inferredSection = 'ACHIEVEMENTS';
+                        }
+
+                        const diffRes = TrackUpdatePart(currentLiveHtml, data.ResumeUpdations, data.targetText, inferredSection);
 
                         if (diffRes) {
                             window.dispatchEvent(new CustomEvent('kivi-show-diff', {
@@ -887,9 +947,14 @@ export function KiviAiAssistant() {
         }
 
         // Trigger TipTap live diff accept if active
-        window.dispatchEvent(new CustomEvent('kivi-accept-diff', {
-            detail: { msgId, snippet: cleanSnippet, targetText }
-        }));
+        const acceptEvt = new CustomEvent('kivi-accept-diff', {
+            detail: { msgId, snippet: cleanSnippet, targetText },
+            cancelable: true
+        });
+        window.dispatchEvent(acceptEvt);
+        if (acceptEvt.defaultPrevented) {
+            return;
+        }
 
         const evt = new CustomEvent('kivi-replace-text', {
             detail: { targetText, snippet: cleanSnippet },
@@ -1168,6 +1233,11 @@ export function KiviAiAssistant() {
                             <ChatMessageBubble
                                 key={msg.id}
                                 msg={msg}
+                                onApply={handleApplySuggestedSnippet}
+                                onReject={handleRejectSnippet}
+                                isApplied={appliedMsgIds.has(msg.id)}
+                                isRejected={rejectedMsgIds.has(msg.id)}
+                                showApplyControls={typeof window !== 'undefined' && /\/resume/i.test(window.location.pathname)}
                             />
                         ))}
                         <div ref={chatEndRef} />

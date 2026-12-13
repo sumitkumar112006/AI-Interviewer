@@ -65,6 +65,7 @@ async function chatAssistantController(req, res, next) {
                         messageForUser: result.messageForUser || result.reply,
                         ResumeUpdations: result.ResumeUpdations !== undefined ? result.ResumeUpdations : (result.suggestedSnippet || false),
                         targetText: result.targetText || null,
+                        targetSection: result.targetSection || null,
                         suggestedSnippet: result.suggestedSnippet || (result.ResumeUpdations !== false ? result.ResumeUpdations : null),
                         resources: result.resources,
                         profile: result.candidateProfile

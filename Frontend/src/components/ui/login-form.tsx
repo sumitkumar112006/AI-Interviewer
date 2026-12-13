@@ -81,7 +81,7 @@ const blurClassMap: Record<BlurSize, string> = {
  */
 export function SmokeyBackground({
   backdropBlurAmount = "none",
-  color = "#1E40AF", // Default dark blue
+  color = "#7359ca", // Landing theme twilight purple
   className = "",
 }: SmokeyBackgroundProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -320,7 +320,7 @@ export function LoginForm({
       </div>
 
       {infoMessage && (
-        <div className="p-3 text-xs rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-200">
+        <div className="p-3 text-xs rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200">
           {infoMessage}
         </div>
       )}
@@ -381,7 +381,7 @@ export function LoginForm({
         <button
           type="submit"
           disabled={loading}
-          className="group w-full flex items-center justify-center py-3 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-blue-500 transition-all duration-300 disabled:opacity-60 cursor-pointer"
+          className="group w-full flex items-center justify-center py-3 px-4 bg-purple-600 hover:bg-purple-700 rounded-lg text-white font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-purple-500 transition-all duration-300 disabled:opacity-60 cursor-pointer"
         >
           {loading ? (
             <span className="flex items-center gap-2">
@@ -437,7 +437,7 @@ export function LoginForm({
               onSignUp();
             }
           }}
-          className="font-semibold text-blue-400 hover:text-blue-300 transition cursor-pointer"
+          className="font-semibold text-purple-400 hover:text-purple-300 transition cursor-pointer"
         >
           Sign Up
         </a>

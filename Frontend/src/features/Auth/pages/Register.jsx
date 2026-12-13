@@ -119,7 +119,7 @@ export const Register = () => {
             style={{ width: '100vw', height: '100vh', minHeight: '100vh' }}
         >
             {/* Interactive WebGL Shader Background */}
-            <SmokeyBackground className="absolute inset-0" color="#1E40AF" backdropBlurAmount="none" />
+            <SmokeyBackground className="absolute inset-0" color="#7359ca" backdropBlurAmount="none" />
             <SplashCursor />
 
             <div
@@ -158,7 +158,7 @@ export const Register = () => {
                             </p>
                         </div>
 
-                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-200">{infoMessage}</div>}
+                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200">{infoMessage}</div>}
                         {error && (
                             <div className="p-3 text-xs rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -175,7 +175,7 @@ export const Register = () => {
                                     maxLength={6}
                                     value={otp}
                                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                    className="block py-2.5 px-0 w-full text-center tracking-widest text-lg font-mono text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-blue-500"
+                                    className="block py-2.5 px-0 w-full text-center tracking-widest text-lg font-mono text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-purple-500"
                                     placeholder="Enter 6-digit code"
                                     required
                                 />
@@ -184,7 +184,7 @@ export const Register = () => {
                             <button
                                 type="submit"
                                 disabled={loading || otp.length < 6}
-                                className="w-full flex items-center justify-center py-3 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
+                                className="w-full flex items-center justify-center py-3 px-4 bg-purple-600 hover:bg-purple-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
                             >
                                 {loading ? (
                                     <span className="flex items-center gap-2">
@@ -208,7 +208,7 @@ export const Register = () => {
                             <button
                                 type="button"
                                 onClick={handleResend}
-                                className="text-blue-400 hover:text-blue-300 cursor-pointer"
+                                className="text-purple-400 hover:text-purple-300 cursor-pointer"
                             >
                                 Resend code
                             </button>

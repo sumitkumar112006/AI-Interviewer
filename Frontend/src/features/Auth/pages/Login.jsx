@@ -174,7 +174,7 @@ export const Login = () => {
             style={{ width: '100vw', height: '100vh', minHeight: '100vh' }}
         >
             {/* Interactive WebGL Shader Background */}
-            <SmokeyBackground className="absolute inset-0" color="#1E40AF" backdropBlurAmount="sm" />
+            <SmokeyBackground className="absolute inset-0" color="#7359ca" backdropBlurAmount="sm" />
             <SplashCursor />
 
             <div
@@ -213,7 +213,7 @@ export const Login = () => {
                             </p>
                         </div>
 
-                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-200">{infoMessage}</div>}
+                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200">{infoMessage}</div>}
                         {error && <div className="p-3 text-xs rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200">{error}</div>}
 
                         <form className="space-y-6" onSubmit={handleVerifyOtpSubmit}>
@@ -225,7 +225,7 @@ export const Login = () => {
                                     maxLength={6}
                                     value={otp}
                                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                    className="block py-2.5 px-0 w-full text-center tracking-widest text-lg font-mono text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-blue-500"
+                                    className="block py-2.5 px-0 w-full text-center tracking-widest text-lg font-mono text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-purple-500"
                                     placeholder="Enter 6-digit code"
                                     required
                                 />
@@ -234,7 +234,7 @@ export const Login = () => {
                             <button
                                 type="submit"
                                 disabled={loading || otp.length < 6}
-                                className="w-full flex items-center justify-center py-3 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
+                                className="w-full flex items-center justify-center py-3 px-4 bg-purple-600 hover:bg-purple-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
                             >
                                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Verify & Continue'}
                             </button>
@@ -251,7 +251,7 @@ export const Login = () => {
                             <button
                                 type="button"
                                 onClick={handleResend}
-                                className="text-blue-400 hover:text-blue-300 cursor-pointer"
+                                className="text-purple-400 hover:text-purple-300 cursor-pointer"
                             >
                                 Resend code
                             </button>
@@ -269,7 +269,7 @@ export const Login = () => {
                             </p>
                         </div>
 
-                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-200">{infoMessage}</div>}
+                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200">{infoMessage}</div>}
                         {error && <div className="p-3 text-xs rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200">{error}</div>}
                         {validationError && <div className="p-3 text-xs rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200">{validationError}</div>}
 
@@ -280,13 +280,13 @@ export const Login = () => {
                                     id="reset_email"
                                     value={email}
                                     onChange={(e) => { setEmail(e.target.value); setValidationError(''); }}
-                                    className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-blue-500 peer"
+                                    className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-purple-500 peer"
                                     placeholder=" "
                                     required
                                 />
                                 <label
                                     htmlFor="reset_email"
-                                    className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-blue-400 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
+                                    className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-purple-400 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
                                 >
                                     <Mail className="inline-block mr-2 -mt-1" size={16} />
                                     Email Address
@@ -296,7 +296,7 @@ export const Login = () => {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full flex items-center justify-center py-3 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
+                                className="w-full flex items-center justify-center py-3 px-4 bg-purple-600 hover:bg-purple-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
                             >
                                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Send Recovery Code'}
                             </button>
@@ -324,7 +324,7 @@ export const Login = () => {
                             </p>
                         </div>
 
-                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-200">{infoMessage}</div>}
+                        {infoMessage && <div className="p-3 text-xs rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200">{infoMessage}</div>}
                         {error && <div className="p-3 text-xs rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200">{error}</div>}
 
                         <form className="space-y-6" onSubmit={handleResetPasswordSubmit}>
@@ -336,7 +336,7 @@ export const Login = () => {
                                     maxLength={6}
                                     value={otp}
                                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                    className="block py-2.5 px-0 w-full text-center tracking-widest text-lg font-mono text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-blue-500"
+                                    className="block py-2.5 px-0 w-full text-center tracking-widest text-lg font-mono text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-purple-500"
                                     placeholder="Enter 6-digit code"
                                     required
                                 />
@@ -348,13 +348,13 @@ export const Login = () => {
                                     id="new_password"
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
-                                    className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-blue-500 peer"
+                                    className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:border-purple-500 peer"
                                     placeholder=" "
                                     required
                                 />
                                 <label
                                     htmlFor="new_password"
-                                    className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-blue-400 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
+                                    className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-purple-400 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
                                 >
                                     <KeyRound className="inline-block mr-2 -mt-1" size={16} />
                                     New Password (min 6 chars)
@@ -364,7 +364,7 @@ export const Login = () => {
                             <button
                                 type="submit"
                                 disabled={loading || otp.length < 6 || newPassword.length < 6}
-                                className="w-full flex items-center justify-center py-3 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
+                                className="w-full flex items-center justify-center py-3 px-4 bg-purple-600 hover:bg-purple-700 rounded-lg text-white font-semibold transition disabled:opacity-50 cursor-pointer"
                             >
                                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Update Password & Log In'}
                             </button>

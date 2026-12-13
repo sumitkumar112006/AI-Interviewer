@@ -46,6 +46,11 @@ export async function exportElementToPdf(element, filename = 'Resume.pdf') {
 
     // Clone element to sanitize padding & dimensions for PDF export
     const clone = element.cloneNode(true)
+    const templateId =
+        clone.getAttribute('data-template') ||
+        element.closest?.('[data-template]')?.getAttribute('data-template') ||
+        'default'
+    clone.setAttribute('data-template', templateId)
 
     clone.style.zoom = '1'
     clone.style.transform = 'none'
@@ -53,7 +58,9 @@ export async function exportElementToPdf(element, filename = 'Resume.pdf') {
     clone.style.maxWidth = `${PAGE_WIDTH_PX}px`
     clone.style.minWidth = `${PAGE_WIDTH_PX}px`
     clone.style.boxSizing = 'border-box'
-    clone.style.padding = '56px 56px'
+    if (templateId === 'default') {
+        clone.style.padding = '56px 56px'
+    }
     clone.style.margin = '0 auto'
     clone.style.minHeight = 'auto'
     clone.style.height = 'auto'
@@ -72,10 +79,17 @@ export async function exportElementToPdf(element, filename = 'Resume.pdf') {
     container.appendChild(clone)
     document.body.appendChild(container)
 
-    // Transparent background on all elements (avoid weird boxed backgrounds in canvas)
-    clone.querySelectorAll('*').forEach(el => {
-        el.style.background = 'transparent'
-    })
+    // Strip editor-only interactive handles from PDF export clone
+    clone.querySelectorAll('.kivi-photo-resize-handle, .kivi-photo-size-badge').forEach(el => el.remove())
+
+    // Keep template accent backgrounds intact; for legacy default template keep transparent cleanup except highlights/photos
+    if (templateId === 'default') {
+        clone.querySelectorAll('*').forEach(el => {
+            if (el.tagName !== 'MARK' && !el.classList?.contains('kivi-resume-photo')) {
+                el.style.background = 'transparent'
+            }
+        })
+    }
 
     // ---- Build the list of "atomic" elements that must not be sliced ----
     const baseSelector = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, img'

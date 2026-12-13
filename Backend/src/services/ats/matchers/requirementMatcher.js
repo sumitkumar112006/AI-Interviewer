@@ -13,11 +13,11 @@ const { ACTIVE_PROFILE } = require('../config/embedding.config');
 
 const CONTEXT_TIERS = {
     PROFESSIONAL_EXP: 1.0,
-    INTERNSHIP: 0.85,
-    PROJECT: 0.75,
-    CERTIFICATION: 0.60,
-    SKILL_LIST: 0.40,
-    SUMMARY: 0.35
+    INTERNSHIP: 0.90,
+    PROJECT: 0.85,
+    CERTIFICATION: 0.70,
+    SKILL_LIST: 0.65,
+    SUMMARY: 0.50
 };
 
 /**
@@ -44,7 +44,9 @@ function cosineSimilarity(vecA, vecB) {
  */
 function toCanonical(token) {
     if (!token || typeof token !== 'string') return '';
-    const clean = token.toLowerCase().trim().replace(/[^a-z0-9#+.]/g, '');
+    const spaced = token.toLowerCase().trim().replace(/\s+/g, ' ');
+    if (CANONICAL_ALIASES[spaced]) return CANONICAL_ALIASES[spaced];
+    const clean = spaced.replace(/[^a-z0-9#+.]/g, '');
     return CANONICAL_ALIASES[clean] || clean;
 }
 
@@ -154,7 +156,65 @@ function matchSingleRequirement(requirement, resumeEvidences = [], reqEmbedding 
         }
     }
 
-    // 3. NO MATCH FOUND
+    // 3. DETERMINISTIC RESPONSIBILITY OVERLAP FALLBACK (with concept clusters when embeddings unavailable)
+    if (requirement.category === 'RESPONSIBILITY' && resumeEvidences && resumeEvidences.length > 0) {
+        const stopWords = new Set(['and', 'the', 'for', 'with', 'using', 'from', 'that', 'this', 'into', 'across', 'work', 'build', 'design', 'develop', 'maintain', 'ensure', 'stay', 'latest', 'tools', 'existing', 'systems']);
+        const CONCEPT_SYNONYMS = {
+            speed: ['latency', 'performance', 'fast', 'response', 'caching', 'cache', 'high-performance'],
+            scalability: ['scalable', 'scale', 'daily', 'requests', 'users', 'transactions', 'high-performance'],
+            optimize: ['reduced', 'accelerated', 'boosting', 'optimization', 'improved', 'caching'],
+            performance: ['latency', 'fast', 'high-performance', 'response', 'caching', 'optimization'],
+            apis: ['api', 'rest', 'restful', 'graphql', 'fastapi', 'services', 'microservices'],
+            api: ['apis', 'rest', 'restful', 'graphql', 'fastapi', 'services'],
+            backend: ['fastapi', 'node.js', 'nodejs', 'express', 'postgresql', 'redis', 'mongodb', 'server'],
+            components: ['react', 'next.js', 'nextjs', 'typescript', 'ui', 'interfaces'],
+            reusable: ['modular', 'engine', 'react', 'typescript', 'components'],
+            libraries: ['react', 'next.js', 'tailwind', 'redux', 'typescript'],
+            ssr: ['next.js', 'nextjs', 'react'],
+            ssg: ['next.js', 'nextjs', 'react'],
+            rendering: ['next.js', 'nextjs', 'react'],
+            collaborate: ['cross-functional', 'teams', 'team'],
+            interfaces: ['ui', 'ux', 'react', 'next.js', 'tailwind', 'user-centric'],
+            troubleshoot: ['observability', 'monitoring', 'alerting', 'logging', 'audit', 'errors', 'debugging'],
+            debug: ['observability', 'monitoring', 'logging', 'errors', 'testing']
+        };
+
+        const reqWords = String(requirement.name || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9.#+\s/-]/g, ' ')
+            .split(/[\s,/]+/)
+            .filter(w => w.length >= 3 && !stopWords.has(w));
+        if (reqWords.length > 0) {
+            const evidenceTextPool = resumeEvidences.map(e => `${e.name || ''} ${e.rawText || ''}`.toLowerCase());
+            let matchedCount = 0;
+            for (const word of reqWords) {
+                const canonWord = toCanonical(word);
+                const synonyms = CONCEPT_SYNONYMS[word] || [];
+                const hit = evidenceTextPool.some(txt =>
+                    txt.includes(word) ||
+                    (canonWord && txt.includes(canonWord)) ||
+                    synonyms.some(syn => txt.includes(syn))
+                );
+                if (hit) matchedCount++;
+            }
+            const overlapRatio = matchedCount / reqWords.length;
+            if (overlapRatio >= 0.25) {
+                const expPresent = resumeEvidences.some(e => e.contextTier === 'PROFESSIONAL_EXP' || e.contextTier === 'PROJECT' || e.contextTier === 'INTERNSHIP');
+                const ctxWeight = expPresent ? 0.95 : 0.65;
+                return {
+                    requirementId: requirement.id,
+                    requirementName: requirement.name,
+                    matchType: overlapRatio >= 0.45 ? 'FULL_MATCH' : 'PARTIAL_MATCH',
+                    matchConfidence: Number(Math.min(0.95, 0.60 + overlapRatio * 0.4).toFixed(2)),
+                    contextWeight: ctxWeight,
+                    score: Math.min(1.0, (overlapRatio >= 0.45 ? 0.95 : 0.72) * ctxWeight),
+                    matchedVia: 'DETERMINISTIC_OVERLAP'
+                };
+            }
+        }
+    }
+
+    // 4. NO MATCH FOUND
     return {
         requirementId: requirement.id,
         requirementName: requirement.name,

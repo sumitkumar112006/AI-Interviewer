@@ -35,15 +35,15 @@ export default function SplashCursor() {
             TRANSPARENT: true
         };
 
-        const BLUE_SHADES = [
-            { r: 0.1176, g: 0.2510, b: 1.0 },     // #1e40ff
-            { r: 0.1451, g: 0.3882, b: 0.9216 },  // #2563eb
-            { r: 0.2314, g: 0.5098, b: 0.9647 },  // #3b82f6
-            { r: 0.1176, g: 0.2275, b: 0.5412 }   // #1e3a8a
+        const PURPLE_SHADES = [
+            { r: 0.4510, g: 0.3490, b: 0.7922 },  // #7359ca
+            { r: 0.5020, g: 0.4039, b: 0.8353 },  // #8067d5
+            { r: 0.3765, g: 0.2745, b: 0.7451 },  // #6046be
+            { r: 0.2706, g: 0.2314, b: 0.4627 }   // #453b76
         ];
 
-        function generateBlueColor() {
-            const shade = BLUE_SHADES[Math.floor(Math.random() * BLUE_SHADES.length)];
+        function generateThemeColor() {
+            const shade = PURPLE_SHADES[Math.floor(Math.random() * PURPLE_SHADES.length)];
             const intensity = 0.28;
             return {
                 r: shade.r * intensity,
@@ -63,7 +63,7 @@ export default function SplashCursor() {
             down: false,
             moved: false,
             firstMove: true,
-            color: generateBlueColor()
+            color: generateThemeColor()
         };
 
         const { gl, ext } = getWebGLContext(canvas);
@@ -538,7 +538,7 @@ export default function SplashCursor() {
             const dist = Math.hypot(dx, dy);
             if (dist > 0.0001) {
                 pointer.moved = true;
-                pointer.color = generateBlueColor();
+                pointer.color = generateThemeColor();
             }
         }
 
@@ -549,7 +549,7 @@ export default function SplashCursor() {
         const handleMouseDown = (e) => {
             pointer.down = true;
             updatePointer(e.clientX, e.clientY);
-            splat(pointer.x, pointer.y, (Math.random() - 0.5) * 600, (Math.random() - 0.5) * 600, generateBlueColor());
+            splat(pointer.x, pointer.y, (Math.random() - 0.5) * 600, (Math.random() - 0.5) * 600, generateThemeColor());
         };
 
         const handleMouseUp = () => {
@@ -566,7 +566,7 @@ export default function SplashCursor() {
             if (e.targetTouches.length > 0) {
                 pointer.down = true;
                 updatePointer(e.targetTouches[0].clientX, e.targetTouches[0].clientY);
-                splat(pointer.x, pointer.y, (Math.random() - 0.5) * 400, (Math.random() - 0.5) * 400, generateBlueColor());
+                splat(pointer.x, pointer.y, (Math.random() - 0.5) * 400, (Math.random() - 0.5) * 400, generateThemeColor());
             }
         };
 

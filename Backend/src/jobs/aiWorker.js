@@ -17,6 +17,7 @@ const {
     rewriteResumeSection
 } = require('../services/ai.service');
 const { runWithAiContext } = require('../services/aiUsage.service');
+const { resolveResumeTemplate } = require('../constants/resumeTemplates');
 
 let aiWorkerInstance = null;
 let workerConnection = null;
@@ -95,7 +96,8 @@ function initAiWorker() {
                         switch (jobDoc.type) {
                 // 1. MOCK INTERVIEW & REPORT GENERATION (STAGE 1: Resume First, STAGE 2: Report Second)
                 case 'interview_report': {
-                    const { resumeText, selfDescription, jobDescription, userPlan, extractedLinks } = jobDoc.input;
+                    const { resumeText, selfDescription, jobDescription, userPlan, extractedLinks, resumeTemplate: rawTemplate } = jobDoc.input;
+                    const resumeTemplate = resolveResumeTemplate(rawTemplate);
 
                     const userIdStr = jobDoc.userId?.toString();
                     const userObjectId = mongoose.Types.ObjectId.isValid(userIdStr)
@@ -153,11 +155,13 @@ function initAiWorker() {
                             current: stage1Comparison.currentSkills || { all: [], newSkills: [], previousSkills: [] },
                             currentSkills: stage1Comparison.currentSkills || { all: [], newSkills: [], previousSkills: [] },
                             generatedResumeHtml,
+                            resumeTemplate,
                             developerTitle: 'ATS Tailored Resume',
                             matchScore: 0,
                             technicalQuestions: [],
                             behavioralQuestion: [],
                             skillGaps: [],
+                            jdKeywords: [],
                             preparationPlan: []
                         });
                         jobDoc.resourceId = interviewReport._id;
@@ -209,6 +213,7 @@ function initAiWorker() {
                                 technicalQuestions: interviewReportByAI.technicalQuestions || [],
                                 behavioralQuestion: interviewReportByAI.behavioralQuestion || [],
                                 skillGaps: interviewReportByAI.skillGaps || [],
+                                jdKeywords: interviewReportByAI.jdKeywords || [],
                                 preparationPlan: interviewReportByAI.preparationPlan || [],
                                 detectedSkills,
                                 resumeSkills: finalResumeSkills,
@@ -217,7 +222,8 @@ function initAiWorker() {
                                 originalSkills: comparison.originalSkills,
                                 current: comparison.currentSkills,
                                 currentSkills: comparison.currentSkills,
-                                generatedResumeHtml
+                                generatedResumeHtml,
+                                resumeTemplate
                             }
                         },
                         { new: true }
@@ -267,7 +273,8 @@ function initAiWorker() {
 
                 // 2. RESUME HTML GENERATION
                 case 'resume_html': {
-                    const { interviewReportId, userPlan, forceRegenerate } = jobDoc.input;
+                    const { interviewReportId, userPlan, forceRegenerate, resumeTemplate: rawTemplate } = jobDoc.input;
+                    const resumeTemplate = resolveResumeTemplate(rawTemplate);
                     const userIdStr = jobDoc.userId?.toString();
                     const userObjectId = mongoose.Types.ObjectId.isValid(userIdStr)
                         ? new mongoose.Types.ObjectId(userIdStr)
@@ -329,6 +336,9 @@ function initAiWorker() {
                     interviewReport.originalSkills = comparison.originalSkills;
                     interviewReport.current = comparison.currentSkills;
                     interviewReport.currentSkills = comparison.currentSkills;
+                    interviewReport.resumeTemplate = rawTemplate !== undefined
+                        ? resumeTemplate
+                        : resolveResumeTemplate(interviewReport.resumeTemplate);
                     await interviewReport.save();
 
                     // Invalidate report detail cache

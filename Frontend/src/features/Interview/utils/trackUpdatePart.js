@@ -45,6 +45,101 @@ function checkIsFullResume(html, doc, oldHtmlLength) {
 }
 
 /**
+ * Extracts normalized category key (e.g. "languages & frameworks" from "<li><strong>Languages & Frameworks:</strong> ...</li>").
+ */
+function getListCategoryKey(liEl) {
+    if (!liEl) return ''
+    const strong = liEl.querySelector?.('strong, b')
+    const raw = strong?.textContent || liEl.textContent?.split(':')[0] || ''
+    return normalizeForDiff(raw).replace(/:+$/, '').toLowerCase()
+}
+
+/**
+ * Replaces or diffs an entire <ul>/<ol> cleanly so existing skill/bullet rows
+ * are updated in-place rather than leaving stale duplicates underneath.
+ */
+function applyWholeListReplacement(mergedList, diffList, newListItems, mergedDoc, diffDoc, isFullReplace = true) {
+    if (!mergedList || !diffList || !newListItems || newListItems.length === 0) return
+
+    const oldMergedLis = Array.from(mergedList.children).filter(el => el.tagName === 'LI')
+    const oldDiffLis = Array.from(diffList.children).filter(el => el.tagName === 'LI')
+
+    const matchOldIndex = (newLi, usedSet) => {
+        const newKey = getListCategoryKey(newLi)
+        const newNorm = normalizeForDiff(newLi.textContent).toLowerCase()
+        if (newKey && newKey.length >= 2) {
+            const byKey = oldDiffLis.findIndex((oldLi, idx) => !usedSet.has(idx) && getListCategoryKey(oldLi) === newKey)
+            if (byKey !== -1) return byKey
+        }
+        return oldDiffLis.findIndex((oldLi, idx) => !usedSet.has(idx) && normalizeForDiff(oldLi.textContent).toLowerCase() === newNorm)
+    }
+
+    if (isFullReplace) {
+        // Merged doc: clean replacement of all old <li> items with newListItems
+        oldMergedLis.forEach(li => li.remove())
+        newListItems.forEach(li => mergedList.appendChild(li.cloneNode(true)))
+
+        // Diff doc: pair each newLi against its matching oldLi so unchanged lines stay clean and changed/removed lines clearly show <del>/<ins>
+        const oldSnapshots = oldDiffLis.map(li => ({ html: li.innerHTML, text: normalizeForDiff(li.textContent) }))
+        const usedOldIndices = new Set()
+        oldDiffLis.forEach(li => li.remove())
+
+        newListItems.forEach(newLi => {
+            const newNorm = normalizeForDiff(newLi.textContent)
+            const matchedIdx = matchOldIndex(newLi, usedOldIndices)
+            const liEl = diffDoc.createElement('li')
+
+            if (matchedIdx !== -1) {
+                usedOldIndices.add(matchedIdx)
+                const oldEntry = oldSnapshots[matchedIdx]
+                if (oldEntry.text === newNorm) {
+                    liEl.innerHTML = newLi.innerHTML
+                } else {
+                    liEl.innerHTML = `<del class="kivi-diff-del">${oldEntry.html}</del> <ins class="kivi-diff-ins">${newLi.innerHTML}</ins>`
+                }
+            } else {
+                liEl.innerHTML = `<ins class="kivi-diff-ins">${newLi.innerHTML}</ins>`
+            }
+            diffList.appendChild(liEl)
+        })
+
+        // Show any explicitly dropped old lines as struck-through <del> in diff preview only
+        oldSnapshots.forEach((oldEntry, idx) => {
+            if (!usedOldIndices.has(idx)) {
+                const delLi = diffDoc.createElement('li')
+                delLi.innerHTML = `<del class="kivi-diff-del">${oldEntry.html}</del>`
+                diffList.appendChild(delLi)
+            }
+        })
+        return
+    }
+
+    // Category-aware upsert when adding/updating a subset of items in an existing list
+    const usedMerged = new Set()
+    const usedDiff = new Set()
+    newListItems.forEach(newLi => {
+        const newKey = getListCategoryKey(newLi)
+        const matchedIdx = newKey && newKey.length >= 2
+            ? oldMergedLis.findIndex((oldLi, idx) => !usedMerged.has(idx) && getListCategoryKey(oldLi) === newKey)
+            : -1
+
+        if (matchedIdx !== -1 && oldMergedLis[matchedIdx] && oldDiffLis[matchedIdx]) {
+            usedMerged.add(matchedIdx)
+            usedDiff.add(matchedIdx)
+            oldMergedLis[matchedIdx].innerHTML = newLi.innerHTML
+            if (normalizeForDiff(oldDiffLis[matchedIdx].textContent) !== normalizeForDiff(newLi.textContent)) {
+                oldDiffLis[matchedIdx].innerHTML = `<del class="kivi-diff-del">${oldDiffLis[matchedIdx].innerHTML}</del> <ins class="kivi-diff-ins">${newLi.innerHTML}</ins>`
+            }
+        } else {
+            mergedList.appendChild(newLi.cloneNode(true))
+            const insLi = diffDoc.createElement('li')
+            insLi.innerHTML = `<ins class="kivi-diff-ins">${newLi.innerHTML}</ins>`
+            diffList.appendChild(insLi)
+        }
+    })
+}
+
+/**
  * Extracts inner content from new snippet (strips outer block tags if single element).
  */
 function extractInnerSnippetHtml(html) {
@@ -219,11 +314,31 @@ export function TrackUpdatePart(oldResumeHtml = '', updatedResume = '', explicit
         }
     }
 
-    // Priority 3: Match by Section Heading (ONLY if new snippet is an entire section with heading)
+    // Priority 3: Match by Section Heading or Explicit Single-Block Section (e.g. SUMMARY/PROFILE)
     const newHeadingEl = newDoc.body.querySelector('h1, h2, h3, h4, h5, h6')
     const newHeadingText = newHeadingEl ? normalizeForDiff(newHeadingEl.textContent).toLowerCase() : ''
 
-    if (bestMatchIndex === -1 && newHeadingText) {
+    const SECTION_ALIASES = {
+        SUMMARY: ['summary', 'profile', 'professional summary', 'executive summary', 'objective', 'about me'],
+        PROFILE: ['profile', 'summary', 'professional summary', 'executive summary', 'objective', 'about me'],
+        SKILLS: ['skills', 'technical skills', 'core competencies', 'tech stack'],
+        EXPERIENCE: ['experience', 'professional experience', 'work history', 'employment history', 'internship'],
+        PROJECTS: ['projects', 'key projects', 'academic projects', 'personal projects'],
+        EDUCATION: ['education', 'academic background', 'academics'],
+        CERTIFICATIONS: ['certifications', 'certification', 'licenses', 'certificates'],
+        ACHIEVEMENTS: ['achievements', 'awards', 'honors', 'accomplishments']
+    }
+
+    const headingMatchesTarget = (headingStr, targetUpper) => {
+        const lower = normalizeForDiff(headingStr).toLowerCase()
+        const aliases = SECTION_ALIASES[targetUpper] || [targetUpper.toLowerCase()]
+        return aliases.some(alias => lower === alias || lower.includes(alias))
+    }
+
+    const normalizedExplicitSection = explicitTargetSection ? explicitTargetSection.trim().toUpperCase() : null
+    const isReplaceableBodySection = normalizedExplicitSection === 'SUMMARY' || normalizedExplicitSection === 'PROFILE'
+
+    if (bestMatchIndex === -1 && (newHeadingText || (isReplaceableBodySection && !explicitTargetText))) {
         const oldChildren = Array.from(oldDoc.body.children)
         const diffOldChildren = Array.from(diffDoc.body.children)
         const mergedOldChildren = Array.from(mergedDoc.body.children)
@@ -232,10 +347,10 @@ export function TrackUpdatePart(oldResumeHtml = '', updatedResume = '', explicit
         oldChildren.forEach((child, idx) => {
             if (/^H[1-6]$/i.test(child.tagName)) {
                 const hText = normalizeForDiff(child.textContent).toLowerCase()
-                if (hText === newHeadingText || hText.includes(newHeadingText) || newHeadingText.includes(hText)) {
-                    if (matchedOldHeadingIndex === -1) {
-                        matchedOldHeadingIndex = idx
-                    }
+                const matchesByHeading = newHeadingText && (hText === newHeadingText || hText.includes(newHeadingText) || newHeadingText.includes(hText))
+                const matchesBySection = !newHeadingText && normalizedExplicitSection && headingMatchesTarget(child.textContent, normalizedExplicitSection)
+                if ((matchesByHeading || matchesBySection) && matchedOldHeadingIndex === -1) {
+                    matchedOldHeadingIndex = idx
                 }
             }
         })
@@ -346,41 +461,117 @@ export function TrackUpdatePart(oldResumeHtml = '', updatedResume = '', explicit
 
         const innerNewSnippet = extractInnerSnippetHtml(cleanUpdated)
         const isListItem = oldTargetNode.tagName === 'LI'
+        const newListItems = Array.from(newDoc.body.querySelectorAll('li'))
+        const newChildren = Array.from(newDoc.body.children)
+        const hasEntryWithList = !isListItem && newChildren.length > 1 && newDoc.body.querySelector('ul, ol')
 
-        // 1. Merged Doc (Clean replacement for Accept)
-        if (mergedTargetNode && mergedTargetNode.parentNode) {
-            if (isListItem) {
-                // If the replacement is a single line, replace innerHTML of that specific LI
-                mergedTargetNode.innerHTML = innerNewSnippet
-            } else {
-                // For paragraph, replace with new paragraph nodes or innerHTML
-                const frag = mergedDoc.createDocumentFragment()
-                const newChildren = Array.from(newDoc.body.children)
-                if (newChildren.length > 0) {
-                    newChildren.forEach(nc => frag.appendChild(nc.cloneNode(true)))
+        const oldParentList = isListItem && oldTargetNode.parentNode && /^(UL|OL)$/i.test(oldTargetNode.parentNode.tagName)
+            ? oldTargetNode.parentNode
+            : null
+        const oldSiblingLis = oldParentList
+            ? Array.from(oldParentList.children).filter(el => el.tagName === 'LI')
+            : []
+
+        // Detect when multi-<li> output actually replaces the whole <ul> (e.g. Skills or full bullet block)
+        let overlapsOtherSiblings = false
+        if (isListItem && newListItems.length > 1 && oldSiblingLis.length >= 2) {
+            const matchedSiblingIndices = new Set()
+            newListItems.forEach(nLi => {
+                const k = getListCategoryKey(nLi)
+                const nTxt = normalizeForDiff(nLi.textContent).toLowerCase()
+                const sIdx = oldSiblingLis.findIndex(oLi => {
+                    if (k && k.length >= 2 && getListCategoryKey(oLi) === k) return true
+                    return normalizeForDiff(oLi.textContent).toLowerCase() === nTxt
+                })
+                if (sIdx !== -1) matchedSiblingIndices.add(sIdx)
+            })
+            overlapsOtherSiblings = matchedSiblingIndices.size >= 2 || newListItems.length >= oldSiblingLis.length
+        }
+
+        if (isListItem && newListItems.length > 1 && overlapsOtherSiblings && mergedTargetNode?.parentNode && diffTargetNode?.parentNode) {
+            applyWholeListReplacement(
+                mergedTargetNode.parentNode,
+                diffTargetNode.parentNode,
+                newListItems,
+                mergedDoc,
+                diffDoc,
+                true
+            )
+        } else {
+            // 1. Merged Doc (Clean replacement for Accept)
+            if (mergedTargetNode && mergedTargetNode.parentNode) {
+                if (isListItem && newListItems.length <= 1) {
+                    mergedTargetNode.innerHTML = innerNewSnippet
+                } else if (isListItem && newListItems.length > 1) {
+                    const frag = mergedDoc.createDocumentFragment()
+                    newListItems.forEach(liNode => frag.appendChild(liNode.cloneNode(true)))
                     mergedTargetNode.parentNode.insertBefore(frag, mergedTargetNode)
                     mergedTargetNode.remove()
                 } else {
-                    mergedTargetNode.innerHTML = innerNewSnippet
+                    // If replacing an entry heading (<p>/<h3>) followed immediately by a <ul>/<ol> AND new snippet includes a list, replace both together
+                    if (hasEntryWithList && mergedTargetNode.nextElementSibling && (mergedTargetNode.nextElementSibling.tagName === 'UL' || mergedTargetNode.nextElementSibling.tagName === 'OL')) {
+                        mergedTargetNode.nextElementSibling.remove()
+                    }
+                    const frag = mergedDoc.createDocumentFragment()
+                    if (newChildren.length > 0) {
+                        newChildren.forEach(nc => frag.appendChild(nc.cloneNode(true)))
+                        mergedTargetNode.parentNode.insertBefore(frag, mergedTargetNode)
+                        mergedTargetNode.remove()
+                    } else {
+                        mergedTargetNode.innerHTML = innerNewSnippet
+                    }
                 }
             }
-        }
 
-        // 2. Diff Doc (Strikethrough Old + Green New ONLY on that specific node)
-        if (diffTargetNode && diffTargetNode.parentNode) {
-            const oldInner = diffTargetNode.innerHTML
-            if (isListItem) {
-                // Keep strictly inside the same LI element: Old struck-through, New highlighted
-                diffTargetNode.innerHTML = `<del class="kivi-diff-del">${oldInner}</del> <ins class="kivi-diff-ins">${innerNewSnippet}</ins>`
-            } else {
-                // For a paragraph: Show old paragraph struck-through, new paragraph highlighted
-                const newP = diffDoc.createElement('p')
-                newP.innerHTML = `<ins class="kivi-diff-ins">${innerNewSnippet}</ins>`
-                diffTargetNode.innerHTML = `<del class="kivi-diff-del">${oldInner}</del>`
-                if (diffTargetNode.nextSibling) {
-                    diffTargetNode.parentNode.insertBefore(newP, diffTargetNode.nextSibling)
+            // 2. Diff Doc (Strikethrough Old + Green New ONLY on that specific node / entry)
+            if (diffTargetNode && diffTargetNode.parentNode) {
+                const oldInner = diffTargetNode.innerHTML
+                if (isListItem && newListItems.length <= 1) {
+                    diffTargetNode.innerHTML = `<del class="kivi-diff-del">${oldInner}</del> <ins class="kivi-diff-ins">${innerNewSnippet}</ins>`
+                } else if (isListItem && newListItems.length > 1) {
+                    diffTargetNode.innerHTML = `<del class="kivi-diff-del">${oldInner}</del>`
+                    const frag = diffDoc.createDocumentFragment()
+                    newListItems.forEach(liNode => {
+                        const clonedLi = liNode.cloneNode(true)
+                        clonedLi.innerHTML = `<ins class="kivi-diff-ins">${clonedLi.innerHTML}</ins>`
+                        frag.appendChild(clonedLi)
+                    })
+                    if (diffTargetNode.nextSibling) {
+                        diffTargetNode.parentNode.insertBefore(frag, diffTargetNode.nextSibling)
+                    } else {
+                        diffTargetNode.parentNode.appendChild(frag)
+                    }
                 } else {
-                    diffTargetNode.parentNode.appendChild(newP)
+                    const diffNext = diffTargetNode.nextElementSibling
+                    const removeNextList = hasEntryWithList && diffNext && (diffNext.tagName === 'UL' || diffNext.tagName === 'OL')
+
+                    diffTargetNode.innerHTML = `<del class="kivi-diff-del">${oldInner}</del>`
+                    let anchorAfterOld = diffTargetNode
+                    if (removeNextList) {
+                        diffNext.querySelectorAll('li').forEach(li => {
+                            li.innerHTML = `<del class="kivi-diff-del">${li.innerHTML}</del>`
+                        })
+                        anchorAfterOld = diffNext
+                    }
+
+                    const frag = diffDoc.createDocumentFragment()
+                    newChildren.forEach(nc => {
+                        const clone = nc.cloneNode(true)
+                        if (clone.tagName === 'UL' || clone.tagName === 'OL') {
+                            clone.querySelectorAll('li').forEach(li => {
+                                li.innerHTML = `<ins class="kivi-diff-ins">${li.innerHTML}</ins>`
+                            })
+                        } else {
+                            clone.innerHTML = `<ins class="kivi-diff-ins">${clone.innerHTML}</ins>`
+                        }
+                        frag.appendChild(clone)
+                    })
+
+                    if (anchorAfterOld.nextSibling) {
+                        anchorAfterOld.parentNode.insertBefore(frag, anchorAfterOld.nextSibling)
+                    } else {
+                        anchorAfterOld.parentNode.appendChild(frag)
+                    }
                 }
             }
         }
@@ -402,82 +593,126 @@ export function TrackUpdatePart(oldResumeHtml = '', updatedResume = '', explicit
         }
     }
 
-    // ── Fallback Insertion into a Target Section (e.g. Adding Project to PROJECTS) ──
+    // ── Fallback Insertion into a Target Section (e.g. Adding Project to PROJECTS, Skill to SKILLS, Experience to EXPERIENCE) ──
     let targetSectionName = explicitTargetSection ? explicitTargetSection.trim().toUpperCase() : null
     const lowerUpdated = cleanUpdated.toLowerCase()
+    const updatedPlain = (newDoc.body?.textContent || '').toLowerCase()
+
     if (!targetSectionName) {
-        if (lowerUpdated.includes('project') || /<h[23][^>]*>.*<\/h[23]>/i.test(cleanUpdated)) {
-            targetSectionName = 'PROJECTS'
-        } else if (lowerUpdated.includes('experience') || lowerUpdated.includes('intern') || lowerUpdated.includes('engineer') || lowerUpdated.includes('role')) {
+        if (/\b(b\.?s\.?|b\.?tech|bachelor|master|m\.?s\.?|university|college|gpa|cgpa|degree)\b/i.test(updatedPlain)) {
+            targetSectionName = 'EDUCATION'
+        } else if (/\b(certified|certification|certificate|coursera|aws certified|issued by)\b/i.test(updatedPlain)) {
+            targetSectionName = 'CERTIFICATIONS'
+        } else if (/\b(experience|intern|engineer|developer|architect|manager|analyst|tech corp|present)\b/i.test(updatedPlain) && !/\blive demo\b/i.test(updatedPlain)) {
             targetSectionName = 'EXPERIENCE'
-        } else if (lowerUpdated.includes('skill') || lowerUpdated.includes('language') || lowerUpdated.includes('framework')) {
+        } else if (/\b(project|live demo|github)\b/i.test(lowerUpdated)) {
+            targetSectionName = 'PROJECTS'
+        } else if (/\b(skill|language|framework|database|tool|cloud|devops)\b/i.test(lowerUpdated) || /^<li\b/i.test(cleanUpdated.trim())) {
             targetSectionName = 'SKILLS'
+        } else if (/\b(award|honor|hackathon|achievement)\b/i.test(updatedPlain)) {
+            targetSectionName = 'ACHIEVEMENTS'
         }
     }
 
     if (targetSectionName) {
         const headings = Array.from(mergedDoc.body.querySelectorAll('h1, h2, h3'))
-        const matchedHeading = headings.find(h => {
-            const hText = h.textContent.trim().toUpperCase()
-            if (targetSectionName === 'EXPERIENCE' || targetSectionName === 'PROFESSIONAL EXPERIENCE' || targetSectionName === 'WORK HISTORY') {
-                return hText.includes('EXPERIENCE') || hText.includes('WORK HISTORY') || hText.includes('PROFESSIONAL EXPERIENCE')
-            }
-            return hText.includes(targetSectionName)
-        })
+        const matchedHeading = headings.find(h => headingMatchesTarget(h.textContent, targetSectionName))
 
         if (matchedHeading) {
             let insertBeforeNode = null
+            let lastUlInSection = null
             let sibling = matchedHeading.nextElementSibling
             while (sibling) {
                 if (/^H[12]$/i.test(sibling.tagName)) {
                     insertBeforeNode = sibling
                     break
                 }
+                if (sibling.tagName === 'UL' || sibling.tagName === 'OL') {
+                    lastUlInSection = sibling
+                }
                 sibling = sibling.nextElementSibling
             }
 
-            const fragMerged = mergedDoc.createDocumentFragment()
-            const fragDiff = diffDoc.createDocumentFragment()
-
             const tempDiv = mergedDoc.createElement('div')
             tempDiv.innerHTML = cleanUpdated
-            Array.from(tempDiv.childNodes).forEach(child => {
-                fragMerged.appendChild(child.cloneNode(true))
-                const diffChild = child.cloneNode(true)
-                if (diffChild.nodeType === 1) { // ELEMENT_NODE
-                    diffChild.innerHTML = `<ins class="kivi-diff-ins">${diffChild.innerHTML}</ins>`
-                    fragDiff.appendChild(diffChild)
-                }
-            })
-
-            if (insertBeforeNode) {
-                matchedHeading.parentNode.insertBefore(fragMerged, insertBeforeNode)
-            } else {
-                matchedHeading.parentNode.appendChild(fragMerged)
-            }
+            const parsedChildren = Array.from(tempDiv.childNodes).filter(n => n.nodeType === 1 || (n.nodeType === 3 && n.textContent?.trim()))
+            const arePureListItems = parsedChildren.length > 0 && parsedChildren.every(n => n.nodeType === 1 && n.tagName === 'LI')
+            const sectionNewListItems = Array.from(tempDiv.querySelectorAll('li'))
+            const isSkillsWholeOrUpsert = targetSectionName === 'SKILLS' && lastUlInSection && sectionNewListItems.length > 0 && (arePureListItems || parsedChildren.every(n => n.nodeType === 1 && (n.tagName === 'UL' || n.tagName === 'OL')))
 
             const diffHeadings = Array.from(diffDoc.body.querySelectorAll('h1, h2, h3'))
-            const matchedDiffHeading = diffHeadings.find(h => {
-            const hText = h.textContent.trim().toUpperCase()
-            if (targetSectionName === 'EXPERIENCE' || targetSectionName === 'PROFESSIONAL EXPERIENCE' || targetSectionName === 'WORK HISTORY') {
-                return hText.includes('EXPERIENCE') || hText.includes('WORK HISTORY') || hText.includes('PROFESSIONAL EXPERIENCE')
-            }
-            return hText.includes(targetSectionName)
-        })
+            const matchedDiffHeading = diffHeadings.find(h => headingMatchesTarget(h.textContent, targetSectionName))
+            let diffInsertBefore = null
+            let diffLastUl = null
             if (matchedDiffHeading) {
-                let diffInsertBefore = null
                 let diffSib = matchedDiffHeading.nextElementSibling
                 while (diffSib) {
                     if (/^H[12]$/i.test(diffSib.tagName)) {
                         diffInsertBefore = diffSib
                         break
                     }
+                    if (diffSib.tagName === 'UL' || diffSib.tagName === 'OL') {
+                        diffLastUl = diffSib
+                    }
                     diffSib = diffSib.nextElementSibling
                 }
-                if (diffInsertBefore) {
-                    matchedDiffHeading.parentNode.insertBefore(fragDiff, diffInsertBefore)
+            }
+
+            if (isSkillsWholeOrUpsert && diffLastUl) {
+                const oldSkillCount = lastUlInSection.querySelectorAll('li').length
+                const fullReplace = sectionNewListItems.length >= Math.max(2, oldSkillCount - 1)
+                applyWholeListReplacement(lastUlInSection, diffLastUl, sectionNewListItems, mergedDoc, diffDoc, fullReplace)
+            } else {
+                const fragMerged = mergedDoc.createDocumentFragment()
+                const fragDiff = diffDoc.createDocumentFragment()
+
+                parsedChildren.forEach(child => {
+                    fragMerged.appendChild(child.cloneNode(true))
+                    const diffChild = child.cloneNode(true)
+                    if (diffChild.nodeType === 1) {
+                        if (diffChild.tagName === 'UL' || diffChild.tagName === 'OL') {
+                            diffChild.querySelectorAll('li').forEach(li => {
+                                li.innerHTML = `<ins class="kivi-diff-ins">${li.innerHTML}</ins>`
+                            })
+                        } else {
+                            diffChild.innerHTML = `<ins class="kivi-diff-ins">${diffChild.innerHTML}</ins>`
+                        }
+                        fragDiff.appendChild(diffChild)
+                    }
+                })
+
+                if (arePureListItems && lastUlInSection) {
+                    lastUlInSection.appendChild(fragMerged)
+                } else if (arePureListItems) {
+                    const newUl = mergedDoc.createElement('ul')
+                    newUl.appendChild(fragMerged)
+                    if (insertBeforeNode) {
+                        matchedHeading.parentNode.insertBefore(newUl, insertBeforeNode)
+                    } else {
+                        matchedHeading.parentNode.appendChild(newUl)
+                    }
+                } else if (insertBeforeNode) {
+                    matchedHeading.parentNode.insertBefore(fragMerged, insertBeforeNode)
                 } else {
-                    matchedDiffHeading.parentNode.appendChild(fragDiff)
+                    matchedHeading.parentNode.appendChild(fragMerged)
+                }
+
+                if (matchedDiffHeading) {
+                    if (arePureListItems && diffLastUl) {
+                        diffLastUl.appendChild(fragDiff)
+                    } else if (arePureListItems) {
+                        const newDiffUl = diffDoc.createElement('ul')
+                        newDiffUl.appendChild(fragDiff)
+                        if (diffInsertBefore) {
+                            matchedDiffHeading.parentNode.insertBefore(newDiffUl, diffInsertBefore)
+                        } else {
+                            matchedDiffHeading.parentNode.appendChild(newDiffUl)
+                        }
+                    } else if (diffInsertBefore) {
+                        matchedDiffHeading.parentNode.insertBefore(fragDiff, diffInsertBefore)
+                    } else {
+                        matchedDiffHeading.parentNode.appendChild(fragDiff)
+                    }
                 }
             }
 
@@ -498,14 +733,25 @@ export function TrackUpdatePart(oldResumeHtml = '', updatedResume = '', explicit
         }
     }
 
-    // Default Fallback: If no section heading matched, append to end of document
+    // Default Fallback: If no section heading matched, append to end of document with visible diff highlight
     const fragMerged = mergedDoc.createDocumentFragment()
+    const fragDiff = diffDoc.createDocumentFragment()
     const tempDiv = mergedDoc.createElement('div')
     tempDiv.innerHTML = cleanUpdated
     Array.from(tempDiv.childNodes).forEach(child => {
         fragMerged.appendChild(child.cloneNode(true))
+        const diffChild = child.cloneNode(true)
+        if (diffChild.nodeType === 1) {
+            diffChild.innerHTML = `<ins class="kivi-diff-ins">${diffChild.innerHTML}</ins>`
+            fragDiff.appendChild(diffChild)
+        } else if (diffChild.nodeType === 3 && diffChild.textContent?.trim()) {
+            const p = diffDoc.createElement('p')
+            p.innerHTML = `<ins class="kivi-diff-ins">${diffChild.textContent}</ins>`
+            fragDiff.appendChild(p)
+        }
     })
     mergedDoc.body.appendChild(fragMerged)
+    diffDoc.body.appendChild(fragDiff)
 
     const mergedFullResumeHtml = sanitizeResumeHtml(mergedDoc.body.innerHTML)
     const diffPreviewHtml = sanitizeResumeHtml(diffDoc.body.innerHTML)

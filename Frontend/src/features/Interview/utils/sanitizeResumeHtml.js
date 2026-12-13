@@ -37,8 +37,20 @@ export function sanitizeResumeHtml(html) {
 
     // Sanitize all elements
     doc.querySelectorAll('*').forEach(el => {
-        // Strip class and id to prevent external dark theme CSS leakage, preserving diff preview classes
-        const keepClasses = ['kivi-diff-del', 'kivi-diff-ins', 'kivi-diff-ins-block']
+        // Strip class and id to prevent external dark theme CSS leakage, preserving diff preview and resume photo classes
+        const keepClasses = [
+            'kivi-diff-del',
+            'kivi-diff-ins',
+            'kivi-diff-ins-block',
+            'kivi-resume-photo',
+            'shape-circle',
+            'shape-rounded',
+            'shape-square',
+            'align-inline',
+            'align-left',
+            'align-right',
+            'align-center',
+        ]
         const currentClasses = [...(el.classList || [])].filter(c => keepClasses.includes(c))
         if (currentClasses.length > 0) {
             el.className = currentClasses.join(' ')

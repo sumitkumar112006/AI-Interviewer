@@ -5,7 +5,7 @@ import { getAiModelInfo } from "./Interview/services/interview.api";
 import { KiviAiAssistant } from "./Shared/components/KiviAiAssistant";
 import NotificationBell from "./Shared/components/NotificationBell";
 import { Outlet, useNavigate, Link, useLocation } from "react-router-dom";
-import { Zap, Bot, User, HelpCircle, LogOut, ChevronDown } from "lucide-react";
+import { Zap, Bot, User, HelpCircle, LogOut, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Footer from "./Footer/components/Footer";
 import UserCreditsPopup from "../components/userCreditsPopup";
 import ConfirmModal from "./Shared/components/ConfirmModal";
@@ -223,6 +223,22 @@ const Layout = ({ children }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("kivi_sidebar_collapsed") === "true";
+    }
+    return false;
+  });
+
+  const toggleSidebarCollapse = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kivi_sidebar_collapsed", String(next));
+      }
+      return next;
+    });
+  }, []);
 
   // Click outside to close user profile dropdown
   useEffect(() => {
@@ -494,7 +510,7 @@ const Layout = ({ children }) => {
 
   return (
     <div
-      className={`app-shell ${theme === 'light' ? 'light-theme' : 'dark-theme'}`}
+      className={`app-shell ${theme === 'light' ? 'light-theme' : 'dark-theme'}${isSidebarCollapsed ? ' sidebar-collapsed' : ''}${isResizing ? ' sidebar-resizing' : ''}`}
       style={{ '--sidebar-width': `${sidebarWidth}px` }}
     >
       {/* Sidebar Backdrop Overlay on Mobile */}
@@ -514,13 +530,25 @@ const Layout = ({ children }) => {
           ✕
         </button>
 
-        <Link to="/" className="sidebar-brand" onClick={() => setIsSidebarOpen(false)}>
-          <img src="/Logo.png" alt="KIVI-AI Logo" className="sidebar-logo" />
-          <div className="sidebar-brand-text">
-            <span className="sidebar-brand-name">KIVI-AI</span>
-            <span className="sidebar-brand-sub">Interview Intelligence</span>
-          </div>
-        </Link>
+        <div className="sidebar-brand-row">
+          <Link to="/" className="sidebar-brand" onClick={() => setIsSidebarOpen(false)}>
+            <img src="/Logo.png" alt="KIVI-AI Logo" className="sidebar-logo" />
+            <div className="sidebar-brand-text">
+              <span className="sidebar-brand-name">KIVI-AI</span>
+              <span className="sidebar-brand-sub">Interview Intelligence</span>
+            </div>
+          </Link>
+
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={toggleSidebarCollapse}
+            title="Collapse Sidebar"
+            aria-label="Collapse Sidebar"
+          >
+            <PanelLeftClose size={16} />
+          </button>
+        </div>
 
         <div className="sidebar-section">
           <p className="sidebar-section-title">MAIN MENU</p>
@@ -750,21 +778,34 @@ const Layout = ({ children }) => {
       <div className="app-content-wrapper">
         <header className="app-header">
           <div className="header-top-row">
-            {/* Hamburger Menu Toggle on Mobile */}
-            <button 
-              type="button" 
-              className="hamburger-menu-btn" 
-              onClick={() => setIsSidebarOpen(true)}
-              title="Open Navigation Menu"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="3" y1="12" x2="21" y2="12"></line>
-                <line x1="3" y1="6" x2="21" y2="6"></line>
-                <line x1="3" y1="18" x2="21" y2="18"></line>
-              </svg>
-            </button>
+            <div className="header-left-group">
+              {/* Hamburger Menu Toggle on Mobile */}
+              <button 
+                type="button" 
+                className="hamburger-menu-btn" 
+                onClick={() => setIsSidebarOpen(true)}
+                title="Open Navigation Menu"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="3" y1="12" x2="21" y2="12"></line>
+                  <line x1="3" y1="6" x2="21" y2="6"></line>
+                  <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+              </button>
 
-            {showSubTabs ? (
+              {isSidebarCollapsed && (
+                <button
+                  type="button"
+                  className="sidebar-expand-btn"
+                  onClick={toggleSidebarCollapse}
+                  title="Expand Sidebar"
+                  aria-label="Expand Sidebar"
+                >
+                  <PanelLeftOpen size={17} />
+                </button>
+              )}
+
+              {showSubTabs ? (
               <div className="navbar-view-dropdown-container" ref={navDropdownRef}>
                 <button
                   type="button"
@@ -825,6 +866,7 @@ const Layout = ({ children }) => {
             ) : (
               <div className="header-breadcrumb">{breadcrumb}</div>
             )}
+            </div>
             
             <div className="header-actions">
               {/* Search Input */}

@@ -27,10 +27,10 @@ export const useInterview = () => {
         newResume
     } = context
 
-    const generateReport = async ({ jobDescription, selfDescription, resumeFile, saveSelfDescription = false }) => {
+    const generateReport = async ({ jobDescription, selfDescription, resumeFile, saveSelfDescription = false, resumeTemplate = 'default' }) => {
         setLoading(true)
         try {
-            const response = await generateInterviewReport({ jobDescription, selfDescription, resumeFile, saveSelfDescription })
+            const response = await generateInterviewReport({ jobDescription, selfDescription, resumeFile, saveSelfDescription, resumeTemplate })
 
             // 1. Set current report
             setReport(response.interviewReport)

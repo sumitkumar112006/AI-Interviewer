@@ -73,6 +73,9 @@ function suggestTargetSection(category = '', itemName = '') {
     return 'SKILLS';
 }
 
+const PASSIVE_BULLET_REGEX = /\b(responsible for|helped with|worked on|assisted in|assisted with|tasked with|involved in|was part of|participated in)\b/i;
+const STRONG_VERB_START_REGEX = /^(?:engineered|developed|implemented|designed|built|architected|led|managed|optimized|automated|scaled|deployed|spearheaded|streamlined|refactored|delivered|accelerated|reduced)/i;
+
 /**
  * Extracts quantifiable metric deficiency in experience bullet points.
  */
@@ -83,14 +86,55 @@ function analyzeMetricDeficiencies(plainText = '') {
     const metricRegex = /\b(\d+[%kKmMbB]?|\$\d+|\d+\+|\d+x|sub-millisecond|zero-downtime)\b/i;
 
     for (const line of lines) {
-        if (/^(?:[-*•]|\d+\.)/.test(line) || /^(?:engineered|developed|implemented|designed|built|architected|led|managed|optimized)/i.test(line)) {
-            if (!metricRegex.test(line) && line.length > 40) {
-                bulletsWithoutMetrics.push(line);
+        if (/^(?:[-*•]|\d+\.)/.test(line) || STRONG_VERB_START_REGEX.test(line) || PASSIVE_BULLET_REGEX.test(line)) {
+            if (!metricRegex.test(line) && line.length > 35) {
+                bulletsWithoutMetrics.push(line.replace(/^(?:[-*•]|\d+\.)\s*/, '').trim());
             }
         }
     }
 
-    return bulletsWithoutMetrics.slice(0, 4);
+    return bulletsWithoutMetrics.slice(0, 5);
+}
+
+/**
+ * Diagnoses weak, unquantified, or passive-voiced experience bullets with targeted AI rewrite hints.
+ */
+function analyzeExperienceBulletDiagnostics(plainText = '') {
+    const lines = plainText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 25);
+    const metricRegex = /\b(\d+[%kKmMbB]?|\$\d+|\d+\+|\d+x|sub-millisecond|zero-downtime)\b/i;
+    const diagnostics = [];
+
+    for (const rawLine of lines) {
+        const cleanLine = rawLine.replace(/^(?:[-*•]|\d+\.)\s*/, '').trim();
+        if (cleanLine.length < 30 || cleanLine.length > 260) continue;
+        const isBulletLike = /^(?:[-*•]|\d+\.)/.test(rawLine) || STRONG_VERB_START_REGEX.test(cleanLine) || PASSIVE_BULLET_REGEX.test(cleanLine);
+        if (!isBulletLike) continue;
+
+        const hasPassive = PASSIVE_BULLET_REGEX.test(cleanLine);
+        const missingMetric = !metricRegex.test(cleanLine);
+
+        if (hasPassive || missingMetric) {
+            const issues = [];
+            if (hasPassive) issues.push('PASSIVE_VOICE');
+            if (missingMetric) issues.push('MISSING_METRIC');
+
+            diagnostics.push({
+                text: cleanLine,
+                issues,
+                reasonLabel: hasPassive && missingMetric
+                    ? 'Passive phrasing & no measurable metric'
+                    : (hasPassive ? 'Passive phrasing ("responsible for / helped")' : 'Missing quantifiable impact/metric'),
+                fixInstruction: hasPassive && missingMetric
+                    ? 'Rewrite this bullet starting with a strong action verb, keep it strictly grounded, and highlight concrete measurable impact/metrics.'
+                    : (hasPassive
+                        ? 'Rewrite this bullet to replace passive wording with a strong ownership action verb.'
+                        : 'Strengthen this bullet by highlighting specific technical scope and quantifiable impact metrics where accurate.')
+            });
+        }
+        if (diagnostics.length >= 5) break;
+    }
+
+    return diagnostics;
 }
 
 /**
@@ -100,14 +144,18 @@ function analyzeMetricDeficiencies(plainText = '') {
  * @param {Object} params
  * @param {string} params.resume - Current resume text or HTML
  * @param {string} params.jobDescription - Target job description text
+ * @param {Array<Object|string>} [params.jdKeywords=[]] - Saved JD keywords from InterviewReport
  * @param {string} [params.originalResume=null] - Baseline original resume text (if comparing versions)
+ * @param {Object} [params.existingAtsResult=null] - Optional precomputed ATS result to avoid redundant scoring
  * @param {Object} [params.options={}] - Optional tuning parameters
  * @returns {Promise<Object>} Structured ATS Improvement Report
  */
 async function extractATSImprovements({
     resume = '',
     jobDescription = '',
+    jdKeywords = [],
     originalResume = null,
+    existingAtsResult = null,
     options = {}
 }) {
     if (!resume && !jobDescription) {
@@ -117,20 +165,28 @@ async function extractATSImprovements({
     const currentResumeText = typeof resume === 'string' ? resume : '';
     const jdText = typeof jobDescription === 'string' ? jobDescription : '';
     const origResumeText = typeof originalResume === 'string' ? originalResume : '';
+    const safeJdKeywords = Array.isArray(jdKeywords) ? jdKeywords : [];
 
-    // 1. Run ATS Scoring Engine
-    const atsResult = await calculateAtsMatchScore({
-        resume: currentResumeText,
-        jobDescription: jdText,
-        skipEmbeddings: options.skipEmbeddings !== false
-    });
+    // 1. Run ATS Scoring Engine (reuse precomputed result if provided)
+    const atsResult = existingAtsResult && typeof existingAtsResult.ats_score === 'number'
+        ? existingAtsResult
+        : await calculateAtsMatchScore({
+            resume: currentResumeText,
+            jobDescription: jdText,
+            jdKeywords: safeJdKeywords,
+            skipEmbeddings: options.skipEmbeddings !== false
+        });
 
     const currentScore = atsResult.ats_score || atsResult.overallScore || 0;
 
     // 2. Parse JD & Resume Structure
     const parsedJD = parseJobDescription(jdText);
-    const parsedResume = parseResume(currentResumeText);
     const plainResumeText = htmlToPlainText(currentResumeText);
+    const allScanTerms = [
+        ...parsedJD.requirements.map(r => r.name),
+        ...safeJdKeywords.map(k => (typeof k === 'string' ? k : k?.name)).filter(Boolean)
+    ];
+    const parsedResume = parseResume(currentResumeText, allScanTerms);
 
     // 3. Compare Skills Diff (Baseline vs Current)
     const skillsDiff = compareResumeSkillsDiff({
@@ -172,13 +228,21 @@ async function extractATSImprovements({
     const notInResumeList = [];
 
     const missingTech = atsResult.breakdown?.skillsMatch?.missing || [];
-    const missingOther = atsResult.breakdown?.keywordMatch?.missing || [];
+    const missingOther = (atsResult.breakdown?.keywordMatch?.missing || [])
+        .filter(kw => typeof kw === 'string' && kw.trim().split(/\s+/).length <= 4);
 
     // Prioritize technical skills and requirements over generic prose stopwords
     const candidateMissing = [
         ...missingTech.map(name => ({ name, isTech: true })),
         ...missingOther.map(name => ({ name, isTech: false }))
     ];
+
+    // Build canonical lookup for mandatory flags from both parsedJD and saved LLM jdKeywords
+    const savedKwMap = new Map();
+    for (const kw of safeJdKeywords) {
+        const kwName = String(typeof kw === 'string' ? kw : (kw?.name || '')).trim();
+        if (kwName) savedKwMap.set(kwName.toLowerCase(), kw);
+    }
 
     for (const { name, isTech } of candidateMissing) {
         const cleanName = name.trim();
@@ -187,7 +251,9 @@ async function extractATSImprovements({
         missingSet.add(lower);
 
         const category = categorizeSkill(cleanName);
-        const isMandatory = isTech || Boolean(parsedJD.requirements?.find(r => r.name.toLowerCase() === lower)?.isMandatory);
+        const savedMeta = savedKwMap.get(lower);
+        const parsedReq = parsedJD.requirements?.find(r => r.name.toLowerCase() === lower);
+        const isMandatory = Boolean(savedMeta?.isMandatory ?? parsedReq?.isMandatory ?? isTech);
         const criticality = isMandatory ? 'CRITICAL' : isTech ? 'HIGH' : 'MEDIUM';
         const impactScore = isMandatory ? 6 : isTech ? 4 : 2;
         const suggestedSection = suggestTargetSection(category, cleanName);
@@ -198,6 +264,7 @@ async function extractATSImprovements({
             criticality,
             isMandatory,
             impactScore,
+            estimatedGain: null,
             suggestedSection,
             recommendation: `Add '${cleanName}' to ${suggestedSection} section to fulfill JD criteria.`,
             tag: 'Not in Resume',
@@ -209,6 +276,62 @@ async function extractATSImprovements({
 
     // Sort missing items by criticality (CRITICAL -> HIGH -> MEDIUM)
     notInResumeList.sort((a, b) => b.impactScore - a.impactScore);
+
+    // 5B. Deterministic Score Delta Simulation (fast <10ms total, 0 LLM calls)
+    let baseDetScore = currentScore;
+    try {
+        const baseDetRes = await calculateAtsMatchScore({
+            resume: plainResumeText,
+            jobDescription: jdText,
+            jdKeywords: safeJdKeywords,
+            skipEmbeddings: true
+        });
+        baseDetScore = baseDetRes.ats_score;
+    } catch {}
+
+    const topMissingToSimulate = notInResumeList.slice(0, 8);
+    for (const item of topMissingToSimulate) {
+        try {
+            const simRes = await calculateAtsMatchScore({
+                resume: `${plainResumeText}\n\nSKILLS\n${item.name}`,
+                jobDescription: jdText,
+                jdKeywords: safeJdKeywords,
+                skipEmbeddings: true
+            });
+            const exactDelta = Math.max(0, simRes.ats_score - baseDetScore);
+            item.estimatedGain = exactDelta > 0 ? exactDelta : (item.isMandatory ? 2 : 1);
+        } catch {
+            item.estimatedGain = item.isMandatory ? 2 : 1;
+        }
+    }
+
+    // 5C. Context-Upgrade Candidates (Skills present in Skills section at ~40% weight vs 100% in Experience)
+    const rawContextCandidates = Array.isArray(atsResult.breakdown?.contextUpgradeCandidates)
+        ? atsResult.breakdown.contextUpgradeCandidates
+        : [];
+    const contextUpgrades = [];
+    for (const cand of rawContextCandidates.slice(0, 5)) {
+        let gain = 2;
+        try {
+            const simCtxRes = await calculateAtsMatchScore({
+                resume: `${plainResumeText}\n\nPROFESSIONAL EXPERIENCE\n• Engineered production workflows using ${cand.name} improving performance by 25%.`,
+                jobDescription: jdText,
+                jdKeywords: safeJdKeywords,
+                skipEmbeddings: true
+            });
+            const delta = simCtxRes.ats_score - baseDetScore;
+            if (delta > 0) gain = delta;
+        } catch {}
+        contextUpgrades.push({
+            name: cand.name,
+            category: cand.category || categorizeSkill(cand.name),
+            isMandatory: Boolean(cand.isMandatory),
+            currentCreditPct: Math.round((cand.currentWeight || 0.4) * 100),
+            potentialCreditPct: 100,
+            estimatedGain: gain,
+            suggestion: `Mention '${cand.name}' inside a work experience or project bullet to lift its ATS weight from ${Math.round((cand.currentWeight || 0.4) * 100)}% to 100%.`
+        });
+    }
 
     // 6. Extract New Added Items (Green)
     // Skills present in current resume that were newly added vs. original baseline, or added to meet JD
@@ -243,10 +366,27 @@ async function extractATSImprovements({
         }
     }
 
-    // 7. Calculate Potential ATS Score if critical gaps are added
-    const criticalMissingCount = notInResumeList.filter(i => i.criticality === 'CRITICAL' || i.isMandatory).length;
-    const potentialGain = Math.min(30, (criticalMissingCount * 5) + (notInResumeList.length * 1));
-    const potentialAtsScore = Math.min(98, Math.max(currentScore, currentScore + potentialGain));
+    // 7. Calculate Potential ATS Score using grounded deterministic simulation
+    let potentialAtsScore = currentScore;
+    try {
+        const topAddSkills = notInResumeList.slice(0, 6).map(i => i.name);
+        const topCtxSkills = contextUpgrades.slice(0, 4).map(c => c.name);
+        if (topAddSkills.length > 0 || topCtxSkills.length > 0) {
+            const combinedTerms = [...new Set([...topAddSkills, ...topCtxSkills])].join(', ');
+            const potentialSim = await calculateAtsMatchScore({
+                resume: `${plainResumeText}\n\nPROFESSIONAL EXPERIENCE\n• Engineered and scaled production systems using ${combinedTerms}, improving latency by 30%.\nSKILLS\n${combinedTerms}`,
+                jobDescription: jdText,
+                jdKeywords: safeJdKeywords,
+                skipEmbeddings: true
+            });
+            const simDelta = Math.max(0, potentialSim.ats_score - baseDetScore);
+            potentialAtsScore = Math.min(98, Math.max(currentScore, currentScore + simDelta));
+        }
+    } catch {
+        const criticalMissingCount = notInResumeList.filter(i => i.criticality === 'CRITICAL' || i.isMandatory).length;
+        const potentialGain = Math.min(30, (criticalMissingCount * 5) + (notInResumeList.length * 1));
+        potentialAtsScore = Math.min(98, Math.max(currentScore, currentScore + potentialGain));
+    }
 
     // 8. Generate Section-by-Section Actionable Improvements
     const sectionImprovements = {
@@ -276,31 +416,54 @@ async function extractATSImprovements({
     const missingSkillsForSkillsSection = notInResumeList.filter(i => i.suggestedSection === 'SKILLS').slice(0, 8);
     if (missingSkillsForSkillsSection.length > 0) {
         const skillNames = missingSkillsForSkillsSection.map(s => s.name);
+        const combinedGain = missingSkillsForSkillsSection.reduce((sum, s) => sum + (s.estimatedGain || 2), 0);
         sectionImprovements.SKILLS.push({
             type: 'MISSING_KEY_SKILLS',
             importance: 'CRITICAL',
             title: `Add ${skillNames.length} Missing Technical Skills`,
-            description: `Insert these exact required skills into your SKILLS section: ${skillNames.join(', ')}.`,
+            description: `Click any skill below to insert directly into your SKILLS section: ${skillNames.join(', ')}.`,
             skillsToAdd: skillNames,
-            estimatedGain: Math.min(15, skillNames.length * 3),
+            skillItems: missingSkillsForSkillsSection.map(s => ({
+                name: s.name,
+                criticality: s.criticality,
+                estimatedGain: s.estimatedGain || 1
+            })),
+            estimatedGain: Math.min(18, Math.max(3, combinedGain)),
             suggestedSnippet: skillNames.join(', ')
         });
     }
 
-    // Experience section quantifiable improvements
-    const nonMetricBullets = analyzeMetricDeficiencies(plainResumeText);
-    if (nonMetricBullets.length > 0) {
+    // Context-upgrade opportunities (Skills section only -> Experience achievement bullet)
+    if (contextUpgrades.length > 0) {
+        const upgradeNames = contextUpgrades.map(c => c.name);
+        const contextGain = contextUpgrades.reduce((sum, c) => sum + (c.estimatedGain || 2), 0);
+        sectionImprovements.EXPERIENCE.push({
+            type: 'CONTEXT_UPGRADE',
+            importance: 'HIGH',
+            title: `Prove ${upgradeNames.length} Skill${upgradeNames.length > 1 ? 's' : ''} in Experience`,
+            description: `${upgradeNames.join(', ')} currently appear only in your Skills/Summary list (~40% ATS weight). Weave them into an Experience bullet to unlock 100% credit.`,
+            skillsToProve: upgradeNames,
+            contextItems: contextUpgrades,
+            estimatedGain: Math.min(12, Math.max(2, contextGain))
+        });
+    }
+
+    // Experience section quantifiable & passive-verb improvements
+    const bulletDiagnostics = analyzeExperienceBulletDiagnostics(plainResumeText);
+    const nonMetricBullets = bulletDiagnostics.map(b => b.text);
+    if (bulletDiagnostics.length > 0) {
         sectionImprovements.EXPERIENCE.push({
             type: 'QUANTIFY_METRICS',
             importance: 'HIGH',
-            title: 'Add Measurable Business Metrics',
-            description: 'Many bullet points lack numerical results. Quantify your contributions with percentages (%), latency drops (ms), user scale, or downtime reduction.',
+            title: 'Strengthen Weak or Unquantified Bullets',
+            description: 'Replace passive phrasing and add measurable outcomes (latency drops %, uptime, user scale, or time saved).',
             examples: [
-                'Reduced deployment latency by 35% through Redis caching.',
-                'Automated end-to-end testing, saving 15+ engineering hours per week.'
+                'Reduced API latency by 35% through Redis caching and query indexing.',
+                'Automated end-to-end regression suite, cutting release cycle time by 40%.'
             ],
             targetBullets: nonMetricBullets,
-            estimatedGain: 6
+            bulletDiagnostics,
+            estimatedGain: Math.min(8, bulletDiagnostics.length * 2)
         });
     }
 
@@ -344,6 +507,7 @@ async function extractATSImprovements({
             retained: retainedList,
             notInResume: notInResumeList
         },
+        contextUpgrades,
         sectionImprovements,
         quickActionPresets: [
             {
@@ -371,5 +535,6 @@ module.exports = {
     extractATSImprovements,
     categorizeSkill,
     suggestTargetSection,
-    analyzeMetricDeficiencies
+    analyzeMetricDeficiencies,
+    analyzeExperienceBulletDiagnostics
 };

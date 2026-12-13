@@ -543,7 +543,8 @@ Respond in valid JSON with:
 {
   "messageForUser": "Polished, professional 1-2 sentence executive explanation of the enhancement made in clear English (e.g. 'I have updated your Summary section to spotlight React, Node.js, REST APIs, AWS, and modern architecture patterns.').",
   "ResumeUpdations": "<valid semantic HTML of the updated section or full resume ready for TipTap editor>",
-  "targetText": "<exact text from original resume being replaced, or null if inserting new content>"
+  "targetText": "<exact text from original resume being replaced, or null if inserting new content>",
+  "targetSection": "SUMMARY | PROFILE | SKILLS | EXPERIENCE | PROJECTS | EDUCATION | CERTIFICATIONS | ACHIEVEMENTS | null"
 }
 HTML Formatting for ResumeUpdations:
 - Use semantic HTML tags matching TipTap typography: '<p>', '<h3>', '<ul><li><strong>...</strong></li></ul>', '<a href=\"...\">'.

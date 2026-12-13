@@ -114,7 +114,7 @@ export async function pollJobUntilComplete(jobId, onProgress = null, intervalMs 
     });
 }
 
-export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile, saveSelfDescription = false, onProgress }) => {
+export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile, saveSelfDescription = false, resumeTemplate = 'default', onProgress }) => {
     if (!resumeFile) {
         throw new Error('Resume file is required.')
     }
@@ -133,6 +133,7 @@ export const generateInterviewReport = async ({ jobDescription, selfDescription,
         formData.append("selfDescription", selfDescription.trim())
     }
     formData.append("resume", resumeFile)
+    formData.append("resumeTemplate", resumeTemplate || "default")
     if (saveSelfDescription) {
         formData.append("saveSelfDescription", "true")
     }
@@ -205,9 +206,32 @@ export async function updateResumeHtml(interviewReportId, payload) {
     if (resumeSkills) {
         body.resumeSkills = resumeSkills;
     }
+    if (typeof payload?.resumeTemplate === 'string' && payload.resumeTemplate.trim()) {
+        body.resumeTemplate = payload.resumeTemplate.trim();
+    }
 
     const response = await api.put(`/api/interview/resume/${interviewReportId}`, body)
     return response.data
+}
+
+/**
+ * Compresses image on backend (Sharp WebP) and stores it in Supabase Storage,
+ * saving profilePhotoUrl + profilePhotoPath in MongoDB when interviewReportId is provided.
+ */
+export async function uploadResumePhoto(file, interviewReportId = null) {
+    const formData = new FormData();
+    formData.append('image', file);
+
+    const endpoint = interviewReportId
+        ? `/api/interview/resume/photo/${interviewReportId}`
+        : `/api/interview/resume/photo`;
+
+    const response = await api.post(endpoint, formData, {
+        headers: {
+            'Content-Type': 'multipart/form-data',
+        },
+    });
+    return response.data;
 }
 
 export async function updateInterviewProgress(interviewId, { technicalQuestions, behavioralQuestion, completedTasks }) {
@@ -256,9 +280,13 @@ export async function rewriteResumeSection({ selectedText, instruction, action, 
  * Evaluates whether currentResumeHtml is actually required by the backend assistant.
  * Omit full resume HTML for ordinary conversational messages to prevent unnecessary token consumption and data exposure.
  */
-function shouldIncludeResumeHtml({ action, selectedText, message, instruction, currentResumeHtml }) {
+function shouldIncludeResumeHtml({ action, selectedText, message, instruction, currentResumeHtml, currentRoute = '' }) {
     if (!currentResumeHtml || typeof currentResumeHtml !== 'string' || !currentResumeHtml.trim()) {
         return false;
+    }
+
+    if (currentRoute && /\/resume/i.test(currentRoute)) {
+        return true;
     }
 
     const explicitActions = ['enhance', 'shorten', 'fix_grammar', 'rephrase', 'make_ats', 'rewrite', 'edit', 'tailor'];
@@ -275,15 +303,25 @@ function shouldIncludeResumeHtml({ action, selectedText, message, instruction, c
         /resume/,
         /rewrite/,
         /rephrase/,
-        /bullet\s*point/,
-        /work\s*experience/,
-        /summary\s*section/,
-        /optimize\s*for\s*ats/,
-        /tailor\s*to\s*jd/,
-        /add\s*to\s*(my\s*)?resume/,
-        /update\s*(my\s*)?resume/,
-        /edit\s*(my\s*)?resume/,
-        /ats\s*score/
+        /bullet/,
+        /experience/,
+        /summary/,
+        /project/,
+        /skills/,
+        /education/,
+        /certification/,
+        /shorten/,
+        /grammar/,
+        /improve/,
+        /optimize/,
+        /tailor/,
+        /change/,
+        /replace/,
+        /update/,
+        /edit/,
+        /add/,
+        /remove/,
+        /ats/
     ];
 
     return resumePatterns.some(pattern => pattern.test(text));
@@ -308,7 +346,7 @@ export async function streamAssistantChatApi({
     const url = `${baseUrl}/api/assistant/chat`;
 
     try {
-        const scopedResumeHtml = shouldIncludeResumeHtml({ action, selectedText, message, instruction, currentResumeHtml })
+        const scopedResumeHtml = shouldIncludeResumeHtml({ action, selectedText, message, instruction, currentResumeHtml, currentRoute })
             ? currentResumeHtml
             : '';
 
@@ -394,6 +432,7 @@ export async function streamAssistantChatApi({
             messageForUser: doneData?.messageForUser || doneData?.reply || accumulatedText,
             ResumeUpdations: doneData?.ResumeUpdations !== undefined ? doneData?.ResumeUpdations : (doneData?.suggestedSnippet || false),
             targetText: doneData?.targetText || selectedText || null,
+            targetSection: doneData?.targetSection || null,
             suggestedSnippet: doneData?.suggestedSnippet || (doneData?.ResumeUpdations !== false ? doneData?.ResumeUpdations : null),
             resources: doneData?.resources || [],
             profile: doneData?.profile || null
@@ -454,6 +493,18 @@ export async function calculateResumeAtsScore(interviewReportId, resumeHtml = nu
         return response.data;
     } catch (err) {
         if (import.meta.env.DEV) console.warn('Failed to calculate dynamic ATS score:', err.message || err);
+        return null;
+    }
+}
+
+export async function getResumeAtsImprovements(interviewReportId, resumeHtml = null) {
+    try {
+        const response = await api.post(`/api/interview/resume/ats-improvements/${interviewReportId}`, {
+            resumeHtml
+        });
+        return response.data;
+    } catch (err) {
+        if (import.meta.env.DEV) console.warn('Failed to fetch ATS improvements:', err.message || err);
         return null;
     }
 }

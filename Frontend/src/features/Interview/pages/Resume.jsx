@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useNavigate, useParams, useBlocker } from 'react-router-dom'
-import { generateResumePdf, getInterviewReportById, updateResumeHtml, rewriteResumeSection, getActiveJob, getResumeSkillsComparison, calculateResumeAtsScore } from '../services/interview.api'
+import { generateResumePdf, getInterviewReportById, updateResumeHtml, rewriteResumeSection, getActiveJob, getResumeSkillsComparison, calculateResumeAtsScore, getResumeAtsImprovements } from '../services/interview.api'
 import { useInterview } from '../hooks/useInterview'
 import { useAuth } from '../../Auth/hooks/useAuth'
+import { useTemplate } from '../../Shared/context/TemplateContext'
 import ShimmerLoading from '../../Shared/components/ShimmerLoading'
 import Loading from '../Loading'
 import ResumeEditor from '../components/ResumeEditor'
@@ -12,6 +13,7 @@ import { sanitizeResumeHtml, parseAndSanitizeSnippet, isResumeEmpty, areHtmlCont
 import ConfirmModal from '../../Shared/components/ConfirmModal'
 import UnsavedChangesModal from '../components/UnsavedChangesModal'
 import { toast } from 'sonner'
+import { ChevronDown, Check, LayoutTemplate } from 'lucide-react'
 import { 
     parseSkillsFromHtml, 
     mergeSkills,
@@ -44,6 +46,21 @@ const Resume = () => {
     const navigate = useNavigate()
     const { report, loading, setLoading, getReoprtById, setReport, updateReportInList } = useInterview()
     const { user, fetchUsage } = useAuth()
+    const { allTemplates, getTemplateById, resolveTemplateId } = useTemplate()
+    const [runtimeTemplateId, setRuntimeTemplateId] = useState(() => resolveTemplateId(report?.resumeTemplate))
+    const [isTemplateDropdownOpen, setIsTemplateDropdownOpen] = useState(false)
+    const templateDropdownRef = useRef(null)
+
+    useEffect(() => {
+        if (report?.resumeTemplate) {
+            setRuntimeTemplateId(resolveTemplateId(report.resumeTemplate))
+        }
+    }, [report?.resumeTemplate, resolveTemplateId])
+
+    const activeTemplate = useMemo(
+        () => getTemplateById(runtimeTemplateId),
+        [getTemplateById, runtimeTemplateId]
+    )
 
     const [error, setError]           = useState('')
     const [htmlContent, setHtmlContent] = useState('')
@@ -67,7 +84,9 @@ const Resume = () => {
     }, [interviewId, updateReportInList]);
 
     const [atsBreakdown, setAtsBreakdown] = useState(() => report?.atsScoreBreakdown || null)
+    const [atsImprovements, setAtsImprovements] = useState(null)
     const [atsLoading, setAtsLoading] = useState(false)
+    const [fixingBulletKey, setFixingBulletKey] = useState(null)
     const [isSkillsWindowOpen, setIsSkillsWindowOpen] = useState(() => {
         try {
             return localStorage.getItem('resume_skills_window_open') === 'true'
@@ -175,15 +194,24 @@ const Resume = () => {
                     console.warn('[Resume] Initial skills comparison fetch notice:', err.message)
                 })
 
-                // Dynamically calculate and fetch the exact ATS score in background
+                // Dynamically calculate and fetch the exact ATS score + live improvements in background
                 setAtsLoading(true)
-                calculateResumeAtsScore(interviewId, fetched?.generatedResumeHtml || cachedDraft)
-                    .then(atsRes => {
+                const initialDocHtml = fetched?.generatedResumeHtml || cachedDraft
+                calculateResumeAtsScore(interviewId, initialDocHtml)
+                    .then(async (atsRes) => {
                         if (mounted && typeof atsRes?.matchScore === 'number') {
                             handleScoreUpdate(atsRes.matchScore, atsRes?.breakdown ? { atsScoreBreakdown: atsRes.breakdown } : {})
                         }
                         if (mounted && atsRes?.breakdown) {
                             setAtsBreakdown(atsRes.breakdown)
+                        }
+                        if (mounted && atsRes?.improvements) {
+                            setAtsImprovements(atsRes.improvements)
+                        } else if (mounted) {
+                            const impRes = await getResumeAtsImprovements(interviewId, initialDocHtml)
+                            if (mounted && impRes?.improvements) {
+                                setAtsImprovements(impRes.improvements)
+                            }
                         }
                     })
                     .catch(atsErr => {
@@ -344,6 +372,14 @@ const Resume = () => {
                 if (atsRes?.breakdown) {
                     setAtsBreakdown(atsRes.breakdown)
                 }
+                if (atsRes?.improvements) {
+                    setAtsImprovements(atsRes.improvements)
+                } else {
+                    const impRes = await getResumeAtsImprovements(interviewId, html)
+                    if (impRes?.improvements) {
+                        setAtsImprovements(impRes.improvements)
+                    }
+                }
             } catch (err) {
                 console.warn('[Resume] Live ATS recalculation error:', err.message)
             } finally {
@@ -352,9 +388,12 @@ const Resume = () => {
         }, 750) // Responsive 750ms debounce
     }, [interviewId, handleScoreUpdate])
 
-    // ── Missing ATS Keywords from JD Breakdown ─────────────────────────────
+    // ── Missing ATS Keywords from JD Breakdown + Extracted Improvements ────
     const missingKeywords = useMemo(() => {
-        if (!atsBreakdown) return []
+        const impMissing = Array.isArray(atsImprovements?.differencePanel?.notInResume)
+            ? atsImprovements.differencePanel.notInResume.map(i => i?.name).filter(Boolean)
+            : []
+        if (!atsBreakdown && impMissing.length === 0) return []
         const skillsMissing = Array.isArray(atsBreakdown?.skillsMatch?.missing) ? atsBreakdown.skillsMatch.missing : []
         const kwMissing = Array.isArray(atsBreakdown?.keywordMatch?.missing) ? atsBreakdown.keywordMatch.missing : []
 
@@ -370,14 +409,52 @@ const Resume = () => {
             combined.push(clean)
         }
 
-        // Add skills first, then general keywords
+        // Prioritize ranked missing keywords from improvements extractor first, then engine breakdown
+        impMissing.forEach(addKw)
         skillsMissing.forEach(addKw)
         kwMissing.forEach(addKw)
 
         const liveHtml = editorRef.current?.getHtml() || htmlContent || ''
         const liveLower = liveHtml.toLowerCase()
         return combined.filter(kw => !liveLower.includes(kw.toLowerCase()))
-    }, [atsBreakdown, htmlContent])
+    }, [atsBreakdown, atsImprovements, htmlContent])
+
+    // ── Targeted 1-Click AI Bullet Fix -> Inline Diff Preview in TipTap ────
+    const handleFixWithAi = useCallback(async ({ key, targetText, instruction, action = 'make_ats' }) => {
+        if (!targetText || fixingBulletKey) return
+        setFixingBulletKey(key)
+        try {
+            const currentResumeHtml = editorRef.current?.getHtml() || htmlContent || ''
+            const res = await rewriteResumeSection({
+                selectedText: targetText,
+                instruction,
+                action,
+                message: instruction,
+                resourceId: interviewId,
+                currentResumeHtml
+            })
+            if (fetchUsage) fetchUsage()
+            const rewritten = res?.suggestedSnippet || res?.rewrittenText || ''
+            if (rewritten) {
+                window.dispatchEvent(new CustomEvent('kivi-show-diff', {
+                    detail: {
+                        diffData: {
+                            targetText: res?.targetText || targetText,
+                            replacementHtml: rewritten
+                        }
+                    }
+                }))
+                toast.info('AI suggestion ready in editor — review and click ✓ to apply.')
+            } else {
+                toast.error('Could not generate an inline rewrite for this bullet.')
+            }
+        } catch (err) {
+            console.warn('[Resume] Inline AI rewrite failed:', err?.message || err)
+            toast.error(err?.response?.data?.message || 'AI rewrite failed. Please try again.')
+        } finally {
+            setFixingBulletKey(null)
+        }
+    }, [fixingBulletKey, htmlContent, interviewId, fetchUsage])
 
     // ── 1-Click Missing Keyword Inserter ───────────────────────────────────
     const handleInsertKeyword = useCallback((kw) => {
@@ -464,7 +541,8 @@ const Resume = () => {
         try {
             const res = await updateResumeHtml(interviewId, { 
                 generatedResumeHtml: html,
-                resumeSkills
+                resumeSkills,
+                resumeTemplate: activeTemplate.id
             })
             if (res?.interviewReport && setReport) {
                 setReport(res.interviewReport)
@@ -511,7 +589,58 @@ const Resume = () => {
                 setSaveLoading(false)
             }
         }
-    }, [interviewId, resumeSkills, setReport, fetchUsage, triggerAtsRecalculation, handleScoreUpdate, setDirtyState])
+    }, [interviewId, resumeSkills, activeTemplate.id, setReport, fetchUsage, triggerAtsRecalculation, handleScoreUpdate, setDirtyState])
+
+    // Close runtime template dropdown on click outside / Escape
+    useEffect(() => {
+        const handleOutside = (e) => {
+            if (templateDropdownRef.current && !templateDropdownRef.current.contains(e.target)) {
+                setIsTemplateDropdownOpen(false)
+            }
+        }
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') setIsTemplateDropdownOpen(false)
+        }
+        document.addEventListener('mousedown', handleOutside)
+        document.addEventListener('keydown', handleEsc)
+        return () => {
+            document.removeEventListener('mousedown', handleOutside)
+            document.removeEventListener('keydown', handleEsc)
+        }
+    }, [])
+
+    const handleSwitchTemplate = useCallback(async (nextTemplateId) => {
+        const resolved = resolveTemplateId(nextTemplateId)
+        setIsTemplateDropdownOpen(false)
+        if (resolved === runtimeTemplateId) return
+
+        const nextTemplate = getTemplateById(resolved)
+        setRuntimeTemplateId(resolved)
+        if (setReport) {
+            setReport(prev => prev ? { ...prev, resumeTemplate: resolved } : prev)
+        }
+        if (updateReportInList && interviewId) {
+            updateReportInList(interviewId, { resumeTemplate: resolved })
+        }
+
+        toast(`Switched template to ${nextTemplate.title}`)
+
+        // Persist template choice quietly without regenerating resume content
+        const currentHtml = editorRef.current?.getHtml() || htmlContent || ''
+        if (interviewId && isHealthyResumeHtml(currentHtml)) {
+            try {
+                await updateResumeHtml(interviewId, {
+                    generatedResumeHtml: currentHtml,
+                    resumeSkills,
+                    resumeTemplate: resolved,
+                })
+            } catch (err) {
+                if (import.meta.env.DEV) {
+                    console.warn('[TemplateSwitch] Failed to persist template selection:', err.message)
+                }
+            }
+        }
+    }, [resolveTemplateId, runtimeTemplateId, getTemplateById, setReport, updateReportInList, interviewId, htmlContent, resumeSkills])
 
     // ── Editor OnChange: Persist Draft Instantly & Update Skills & ATS Score at Runtime ──
     const handleEditorChange = useCallback((updatedHtml) => {
@@ -839,11 +968,14 @@ const Resume = () => {
             }
         }
 
-        const onKiviAcceptDiff = () => {
+        const onKiviAcceptDiff = (e) => {
             if (editorRef.current?.acceptDiff) {
-                editorRef.current.acceptDiff()
-                setDirtyState(true)
-                syncSkillsFromLiveDom()
+                const handled = editorRef.current.acceptDiff()
+                if (handled) {
+                    setDirtyState(true)
+                    syncSkillsFromLiveDom()
+                    if (typeof e?.preventDefault === 'function') e.preventDefault()
+                }
             }
         }
 
@@ -883,7 +1015,7 @@ const Resume = () => {
     if (dbLoading && !htmlContent) return <ShimmerLoading type="resume" title="Loading Resume Studio..." />
 
     return (
-        <div className="resume-page">
+        <div className="resume-page" data-template={activeTemplate.id}>
             {Boolean(user?.blockedFeatures?.resumeGeneration) && (
                 <div className="blocked-feature-banner" style={{ margin: '1rem 1.5rem 0 1.5rem' }}>
                     <span className="banner-icon">🔒</span>
@@ -905,6 +1037,45 @@ const Resume = () => {
                         <span className="rp-ats-dot" style={{ color: matchScore >= 80 ? '#10b981' : matchScore >= 60 ? '#f59e0b' : '#ef4444' }}>●</span>
                         ATS Score: {matchScore}%
                     </span>
+                    <div className="rp-template-dropdown" ref={templateDropdownRef}>
+                        <button
+                            type="button"
+                            className={`rp-template-badge rp-template-trigger ${isTemplateDropdownOpen ? 'open' : ''}`}
+                            onClick={() => setIsTemplateDropdownOpen(prev => !prev)}
+                            title={`Switch template live (${activeTemplate.footer})`}
+                            aria-haspopup="listbox"
+                            aria-expanded={isTemplateDropdownOpen}
+                        >
+                            <LayoutTemplate size={12} />
+                            <span>{activeTemplate.title}</span>
+                            <ChevronDown size={12} className="rp-template-chevron" />
+                        </button>
+
+                        {isTemplateDropdownOpen && (
+                            <div className="rp-template-menu" role="listbox" aria-label="Choose resume template">
+                                <div className="rp-template-menu-head">Switch Template Live</div>
+                                {allTemplates.map((tmpl) => {
+                                    const isSelected = tmpl.id === activeTemplate.id
+                                    return (
+                                        <button
+                                            key={tmpl.id}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={isSelected}
+                                            className={`rp-template-option ${isSelected ? 'selected' : ''}`}
+                                            onClick={() => handleSwitchTemplate(tmpl.id)}
+                                        >
+                                            <div className="rp-template-opt-info">
+                                                <span className="rp-template-opt-title">{tmpl.title}</span>
+                                                <span className="rp-template-opt-sub">{tmpl.footer}</span>
+                                            </div>
+                                            {isSelected && <Check size={14} className="rp-template-opt-check" />}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        )}
+                    </div>
                     {isDirty && <span className="rp-unsaved-badge">● Unsaved</span>}
 
                     </div>
@@ -972,6 +1143,9 @@ const Resume = () => {
                     onInsertKeyword={handleInsertKeyword}
                     atsScore={matchScore}
                     atsBreakdown={atsBreakdown}
+                    atsImprovements={atsImprovements}
+                    onFixWithAi={handleFixWithAi}
+                    fixingKey={fixingBulletKey}
                 />
 
                 {/* Right Side: TipTap editor (Part 2: Resume Preview) */}
@@ -1025,6 +1199,8 @@ const Resume = () => {
                         <ResumeEditor
                             key={interviewId}
                             ref={editorRef}
+                            interviewId={interviewId}
+                            templateId={activeTemplate.id}
                             initialHtml={htmlContent}
                             placeholder="Your resume content will appear here. Start editing!"
                             onChange={handleEditorChange}

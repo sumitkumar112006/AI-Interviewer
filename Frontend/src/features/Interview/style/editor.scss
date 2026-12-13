@@ -896,8 +896,7 @@ $text-muted:     var(--text-secondary, #cfcad9);
     width: 100%;
     max-width: 100%;
     flex: 1;
-    display: flex;
-    flex-direction: column;
+    display: block;
     box-sizing: border-box;
     word-break: break-word;
     overflow-wrap: break-word;
@@ -1050,6 +1049,8 @@ $text-muted:     var(--text-secondary, #cfcad9);
     .ai-assistant-panel,
     .tiptap-toolbar,
     .kivi-btn-float,
+    .kivi-photo-resize-handle,
+    .kivi-photo-size-badge,
     nav,
     aside,
     header,
@@ -1616,5 +1617,295 @@ $text-muted:     var(--text-secondary, #cfcad9);
         box-shadow: 0 0 6px 2px rgba(16, 185, 129, 0.35);
     }
 }
+
+// ── Insert Photo Popover & Resume Photo Styling ──────────────────────────────
+.tiptap-image-popover {
+    width: 340px;
+
+    @media (max-width: 480px) {
+        width: min(320px, calc(100vw - 24px));
+        left: auto;
+        right: 0;
+    }
+
+    .image-upload-dropzone {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.65rem 0.85rem;
+        border-radius: 0.5rem;
+        border: 1px dashed rgba(167, 139, 250, 0.5);
+        background: rgba(115, 89, 202, 0.14);
+        color: #e9e3fa;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        .light-theme &,
+        [data-theme="light"] & {
+            background: #f5f2fc;
+            border-color: #9d86ec;
+            color: #5b3fc4;
+        }
+
+        &:hover:not(:disabled) {
+            background: rgba(115, 89, 202, 0.24);
+            border-color: #c4b5fd;
+
+            .light-theme &,
+            [data-theme="light"] & {
+                background: #ede8fa;
+                border-color: #7359ca;
+            }
+        }
+
+        &:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+    }
+
+    .image-compression-badge {
+        font-size: 0.72rem;
+        line-height: 1.35;
+        padding: 0.38rem 0.55rem;
+        border-radius: 0.4rem;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #6ee7b7;
+
+        .light-theme &,
+        [data-theme="light"] & {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #047857;
+        }
+    }
+
+    .image-error-badge {
+        font-size: 0.72rem;
+        line-height: 1.35;
+        padding: 0.38rem 0.55rem;
+        border-radius: 0.4rem;
+        background: rgba(239, 68, 68, 0.14);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        color: #fca5a5;
+
+        .light-theme &,
+        [data-theme="light"] & {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #dc2626;
+        }
+    }
+
+    .image-options-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .image-option-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--text-muted, #bac1b8);
+        flex-shrink: 0;
+    }
+
+    .image-pill-group {
+        display: flex;
+        gap: 0.28rem;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .image-option-pill {
+        border: 1px solid rgba(243, 240, 233, 0.14);
+        background: rgba(255, 255, 255, 0.05);
+        color: #d1ccdf;
+        border-radius: 0.35rem;
+        padding: 0.22rem 0.5rem;
+        font-size: 0.72rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.12s ease;
+
+        .light-theme &,
+        [data-theme="light"] & {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+            color: #475569;
+        }
+
+        &:hover {
+            border-color: rgba(167, 139, 250, 0.5);
+        }
+
+        &.active {
+            background: rgba(115, 89, 202, 0.28);
+            border-color: #a78bfa;
+            color: #ffffff;
+            font-weight: 600;
+
+            .light-theme &,
+            [data-theme="light"] & {
+                background: #ede8fa;
+                border-color: #7359ca;
+                color: #5b3fc4;
+            }
+        }
+    }
+
+    .image-size-slider {
+        width: 100%;
+        height: 4px;
+        accent-color: #8067d5;
+        cursor: pointer;
+    }
+}
+
+.tiptap-a4-page {
+    .ProseMirror::after {
+        content: '';
+        display: table;
+        clear: both;
+    }
+
+    .kivi-photo-node-wrap {
+        position: relative;
+        display: inline-block;
+        line-height: 0;
+        user-select: none;
+
+        &.align-inline {
+            display: inline-block;
+            float: none;
+            vertical-align: middle;
+            margin: 0 0.45rem 0.15rem 0.45rem;
+        }
+
+        &.align-left {
+            display: block;
+            float: left;
+            margin: 0.1rem 0.9rem 0.5rem 0;
+        }
+
+        &.align-right {
+            display: block;
+            float: right;
+            margin: 0.1rem 0 0.5rem 0.9rem;
+        }
+
+        &.align-center {
+            display: block;
+            float: none;
+            width: fit-content;
+            margin: 0.35rem auto 0.7rem auto;
+        }
+
+        &.is-selected img.kivi-resume-photo {
+            outline: 2.5px solid #7359ca;
+            outline-offset: 2px;
+        }
+
+        img.kivi-resume-photo {
+            margin: 0 !important;
+            float: none !important;
+            display: block !important;
+        }
+    }
+
+    .kivi-photo-resize-handle {
+        position: absolute;
+        right: -5px;
+        bottom: -5px;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: #7359ca;
+        border: 2px solid #ffffff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        cursor: nwse-resize;
+        z-index: 15;
+    }
+
+    .kivi-photo-size-badge {
+        position: absolute;
+        left: 50%;
+        bottom: -22px;
+        transform: translateX(-50%);
+        background: #171424;
+        color: #f7f5fc;
+        font-size: 9px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 3px 6px;
+        border-radius: 4px;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        z-index: 15;
+    }
+
+    img.kivi-resume-photo {
+        object-fit: cover !important;
+        object-position: center top !important;
+        border: 1.5px solid #e2e8f0 !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        display: inline-block;
+        vertical-align: middle;
+        cursor: pointer;
+        transition: outline 0.12s ease, box-shadow 0.12s ease;
+
+        &.ProseMirror-selectednode {
+            outline: 2.5px solid #7359ca;
+            outline-offset: 2px;
+        }
+
+        &.shape-circle {
+            border-radius: 9999px !important;
+        }
+
+        &.shape-rounded {
+            border-radius: 10px !important;
+        }
+
+        &.shape-square {
+            border-radius: 2px !important;
+        }
+
+        &.align-inline {
+            display: inline-block !important;
+            float: none !important;
+            vertical-align: middle !important;
+            margin: 0 0.45rem 0.15rem 0.45rem !important;
+        }
+
+        &.align-right {
+            display: block !important;
+            float: right !important;
+            margin: 0.1rem 0 0.5rem 0.9rem !important;
+        }
+
+        &.align-left {
+            display: block !important;
+            float: left !important;
+            margin: 0.1rem 0.9rem 0.5rem 0 !important;
+        }
+
+        &.align-center {
+            display: block !important;
+            float: none !important;
+            margin: 0.35rem auto 0.7rem auto !important;
+        }
+    }
+}
+
+@import './resumeTemplates.scss';
+
 
 

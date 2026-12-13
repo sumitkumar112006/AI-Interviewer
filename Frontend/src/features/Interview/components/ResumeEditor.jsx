@@ -1,6 +1,6 @@
 import React, { useEffect, useImperativeHandle, forwardRef, useCallback, useState, useRef } from 'react'
-import { useEditor, EditorContent } from '@tiptap/react'
-import { Extension, Mark, mergeAttributes } from '@tiptap/core'
+import { useEditor, EditorContent, ReactNodeViewRenderer, NodeViewWrapper } from '@tiptap/react'
+import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
@@ -16,36 +16,39 @@ import {
     List, ListOrdered, Quote, Undo, Redo, Highlighter, Type,
     Heading1, Heading2, Heading3, Minus, ChevronDown, Check,
     ExternalLink, Trash2, X, Search, Volume2, VolumeX, Play, Pause, Square, Sparkles,
-    PaintRoller
+    PaintRoller, ImagePlus, Upload, Loader2
 } from 'lucide-react'
 import { parseAndSanitizeSnippet, isResumeEmpty } from '../utils/sanitizeResumeHtml'
+import { uploadResumePhoto } from '../services/interview.api'
 import '../style/editor.scss'
 
 // ── Custom TipTap Marks for Google Docs-style Diff Preview ───────────────────
 export const DiffDel = Mark.create({
     name: 'diffDel',
+    priority: 1000,
+    inclusive: false,
     addOptions() {
         return {
             HTMLAttributes: {
                 class: 'kivi-diff-del',
+                'data-kivi-diff': 'del',
             },
         }
     },
     parseHTML() {
         return [
-            { tag: 'del' },
-            { tag: 's.kivi-diff-del' },
-            { tag: 'span.kivi-diff-del' },
+            { tag: 'del', priority: 1000 },
+            { tag: 'del.kivi-diff-del', priority: 1000 },
+            { tag: 's.kivi-diff-del', priority: 1000 },
+            { tag: 'span.kivi-diff-del', priority: 1000 },
             {
                 tag: 'span',
+                priority: 1000,
                 getAttrs: (element) => element.classList?.contains('kivi-diff-del') && null,
             },
             {
                 tag: 's',
-                getAttrs: (element) => element.classList?.contains('kivi-diff-del') && null,
-            },
-            {
-                tag: 'del',
+                priority: 1000,
                 getAttrs: (element) => element.classList?.contains('kivi-diff-del') && null,
             },
         ]
@@ -57,23 +60,24 @@ export const DiffDel = Mark.create({
 
 export const DiffIns = Mark.create({
     name: 'diffIns',
+    priority: 1000,
+    inclusive: false,
     addOptions() {
         return {
             HTMLAttributes: {
                 class: 'kivi-diff-ins',
+                'data-kivi-diff': 'ins',
             },
         }
     },
     parseHTML() {
         return [
-            { tag: 'ins' },
-            { tag: 'span.kivi-diff-ins' },
+            { tag: 'ins', priority: 1000 },
+            { tag: 'ins.kivi-diff-ins', priority: 1000 },
+            { tag: 'span.kivi-diff-ins', priority: 1000 },
             {
                 tag: 'span',
-                getAttrs: (element) => element.classList?.contains('kivi-diff-ins') && null,
-            },
-            {
-                tag: 'ins',
+                priority: 1000,
                 getAttrs: (element) => element.classList?.contains('kivi-diff-ins') && null,
             },
         ]
@@ -282,20 +286,167 @@ function findTextRange(charToPos, plainText, target) {
     return null
 }
 
+// ── Interactive Resizable NodeView for Profile Photo ──────────────────────
+const ResizablePhotoView = ({ node, updateAttributes, selected }) => {
+    const { src, alt, shape = 'rounded', align = 'inline', size = 104 } = node.attrs
+    const numericSize = Number(size) || 104
+    const [dragSize, setDragSize] = useState(null)
+    const activeSize = dragSize ?? numericSize
+
+    const handleResizeMouseDown = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+
+        const startX = e.clientX
+        const startY = e.clientY
+        const startSize = numericSize
+        let latest = startSize
+
+        const onMouseMove = (moveEvt) => {
+            const delta = Math.max(moveEvt.clientX - startX, moveEvt.clientY - startY)
+            latest = Math.max(20, Math.min(240, Math.round(startSize + delta)))
+            setDragSize(latest)
+        }
+
+        const onMouseUp = () => {
+            document.removeEventListener('mousemove', onMouseMove)
+            document.removeEventListener('mouseup', onMouseUp)
+            setDragSize(null)
+            if (latest !== startSize) {
+                updateAttributes({ size: latest })
+            }
+        }
+
+        document.addEventListener('mousemove', onMouseMove)
+        document.addEventListener('mouseup', onMouseUp)
+    }
+
+    return (
+        <NodeViewWrapper
+            as="span"
+            className={`kivi-photo-node-wrap align-${align} ${selected ? 'is-selected' : ''}`}
+            data-drag-handle
+        >
+            <img
+                src={src}
+                alt={alt || 'Profile Photo'}
+                crossOrigin="anonymous"
+                className={`kivi-resume-photo shape-${shape}`}
+                style={{ width: `${activeSize}px`, height: `${activeSize}px` }}
+                draggable={false}
+            />
+            {selected && (
+                <>
+                    <span className="kivi-photo-size-badge" contentEditable={false}>
+                        {activeSize}px · {Math.max(5, Math.round(activeSize / 4))}pt
+                    </span>
+                    <span
+                        className="kivi-photo-resize-handle"
+                        onMouseDown={handleResizeMouseDown}
+                        title="Drag corner to resize photo"
+                        contentEditable={false}
+                    />
+                </>
+            )}
+        </NodeViewWrapper>
+    )
+}
+
+// ── Custom TipTap Node for Profile Photos (persisted in Supabase Storage) ─────
+export const ResumeImage = Node.create({
+    name: 'resumeImage',
+    inline: true,
+    group: 'inline',
+    atom: true,
+    draggable: true,
+    selectable: true,
+    addAttributes() {
+        return {
+            src: {
+                default: null,
+                parseHTML: (el) => el.getAttribute('src'),
+                renderHTML: (attrs) => (attrs.src ? { src: attrs.src } : {}),
+            },
+            alt: {
+                default: 'Profile Photo',
+                parseHTML: (el) => el.getAttribute('alt') || 'Profile Photo',
+            },
+            shape: {
+                default: 'rounded',
+                parseHTML: (el) =>
+                    el.getAttribute('data-shape') ||
+                    (el.classList?.contains('shape-circle')
+                        ? 'circle'
+                        : el.classList?.contains('shape-square')
+                          ? 'square'
+                          : 'rounded'),
+                renderHTML: (attrs) => ({ 'data-shape': attrs.shape || 'rounded' }),
+            },
+            align: {
+                default: 'inline',
+                parseHTML: (el) =>
+                    el.getAttribute('data-align') ||
+                    (el.classList?.contains('align-left')
+                        ? 'left'
+                        : el.classList?.contains('align-center')
+                          ? 'center'
+                          : el.classList?.contains('align-right')
+                            ? 'right'
+                            : 'inline'),
+                renderHTML: (attrs) => ({ 'data-align': attrs.align || 'inline' }),
+            },
+            size: {
+                default: 104,
+                parseHTML: (el) => {
+                    const raw = el.getAttribute('data-size') || el.style?.width || el.getAttribute('width') || '104'
+                    const num = parseInt(raw, 10)
+                    return Number.isFinite(num) && num >= 20 && num <= 240 ? num : 104
+                },
+                renderHTML: (attrs) => {
+                    const px = Math.max(20, Math.min(240, Number(attrs.size) || 104))
+                    return {
+                        'data-size': String(px),
+                        style: `width: ${px}px; height: ${px}px;`,
+                    }
+                },
+            },
+        }
+    },
+    parseHTML() {
+        return [{ tag: 'img[src]' }]
+    },
+    renderHTML({ node, HTMLAttributes }) {
+        const shape = node.attrs.shape || 'rounded'
+        const align = node.attrs.align || 'inline'
+        return [
+            'img',
+            mergeAttributes(HTMLAttributes, {
+                class: `kivi-resume-photo shape-${shape} align-${align}`,
+                crossorigin: 'anonymous',
+            }),
+        ]
+    },
+    addNodeView() {
+        return ReactNodeViewRenderer(ResizablePhotoView)
+    },
+})
+
 // ── Main ResumeEditor component ────────────────────────────────────────────
 const ResumeEditor = forwardRef(function ResumeEditor(
-    { initialHtml = '', placeholder = 'Start editing...', onChange, onReady },
+    { initialHtml = '', placeholder = 'Start editing...', onChange, onReady, interviewId = null, templateId = 'default' },
     ref
 ) {
     const [isFontDropdownOpen, setIsFontDropdownOpen] = useState(false)
     const [isFontSizeDropdownOpen, setIsFontSizeDropdownOpen] = useState(false)
     const [isHeadingDropdownOpen, setIsHeadingDropdownOpen] = useState(false)
     const [isListDropdownOpen, setIsListDropdownOpen] = useState(false)
+    const [isAlignDropdownOpen, setIsAlignDropdownOpen] = useState(false)
 
     const fontDropdownRef = useRef(null)
     const fontSizeDropdownRef = useRef(null)
     const headingDropdownRef = useRef(null)
     const listDropdownRef = useRef(null)
+    const alignDropdownRef = useRef(null)
     const lastSelectionRef = useRef(null)
 
     // Floating Link Popover state
@@ -307,6 +458,21 @@ const ResumeEditor = forwardRef(function ResumeEditor(
     })
     const linkPopoverRef = useRef(null)
     const linkUrlInputRef = useRef(null)
+
+    // Floating Image / Photo Popover state
+    const [imagePopover, setImagePopover] = useState({
+        isOpen: false,
+        url: '',
+        shape: 'rounded',
+        align: 'inline',
+        size: 104,
+        isExisting: false,
+        uploading: false,
+        error: '',
+        compressionNote: '',
+    })
+    const imagePopoverRef = useRef(null)
+    const photoFileInputRef = useRef(null)
 
     // ── Paint format (Copy formatting) state ──────────────────────────────
     const [paintFormat, setPaintFormat] = useState(null)
@@ -355,19 +521,22 @@ const ResumeEditor = forwardRef(function ResumeEditor(
 
     // ── Active AI Diff State ──────────────────────────────────────────────────
     const [activeDiff, setActiveDiff] = useState(null)
+    const activeDiffRef = useRef(null)
+    activeDiffRef.current = activeDiff
+    const prevInitialHtmlRef = useRef(initialHtml)
     const [diffPillPos, setDiffPillPos] = useState(null)
     const pageRef = useRef(null)
 
     const editor = useEditor({
         extensions: [
+            DiffDel,
+            DiffIns,
             StarterKit.configure({
                 heading: { levels: [1, 2, 3] },
                 bulletList: { keepMarks: true, keepAttributes: false },
                 orderedList: { keepMarks: true, keepAttributes: false },
             }),
             Underline,
-            DiffDel,
-            DiffIns,
             TextStyle,
             FontFamily.configure({
                 types: ['textStyle'],
@@ -381,6 +550,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
                 openOnClick: false,
                 HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
             }),
+            ResumeImage,
             TextAlign.configure({ types: ['heading', 'paragraph'] }),
             Placeholder.configure({ placeholder }),
         ],
@@ -445,97 +615,148 @@ const ResumeEditor = forwardRef(function ResumeEditor(
         },
     })
 
+    const cleanDiffMarkup = useCallback((html = '', mode = 'accept') => {
+        if (!html || typeof html !== 'string') return ''
+        let out = html
+        if (mode === 'accept') {
+            out = out
+                .replace(/<del\b[^>]*>[\s\S]*?<\/del>\s*/gi, '')
+                .replace(/<s\b[^>]*class="[^"]*kivi-diff-del[^"]*"[^>]*>[\s\S]*?<\/s>\s*/gi, '')
+                .replace(/<s\b[^>]*>[\s\S]*?<\/s>\s*(?=<ins\b)/gi, '')
+                .replace(/<\/?ins\b[^>]*>/gi, '')
+        } else {
+            out = out
+                .replace(/<ins\b[^>]*>[\s\S]*?<\/ins>\s*/gi, '')
+                .replace(/<\/?del\b[^>]*>/gi, '')
+                .replace(/<s\b[^>]*class="[^"]*kivi-diff-del[^"]*"[^>]*>([\s\S]*?)<\/s>/gi, '$1')
+        }
+        return out
+            .replace(/\s*data-kivi-diff="(?:del|ins)"/gi, '')
+            .replace(/\s*class="kivi-diff-[^"]*"/gi, '')
+            .replace(/<li(?:\s[^>]*)?>\s*(?:<p(?:\s[^>]*)?>\s*(?:&nbsp;|<br\s*\/?>|\s)*<\/p>\s*)*<\/li>/gi, '')
+            .replace(/<ul(?:\s[^>]*)?>\s*<\/ul>/gi, '')
+    }, [])
+
+    const toInlineDiffHtml = useCallback((html = '') => {
+        if (!html || typeof html !== 'string') return ''
+        let inline = html.trim()
+        // Unwrap single outer <ul>/<ol>/<li> or <p> wrappers so inline <ins> never splits an existing <li>
+        inline = inline
+            .replace(/^<(?:ul|ol)\b[^>]*>\s*<li\b[^>]*>([\s\S]*?)<\/li>\s*<\/(?:ul|ol)>$/i, '$1')
+            .replace(/^<li\b[^>]*>([\s\S]*?)<\/li>$/i, '$1')
+            .replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/i, '$1')
+            .replace(/<\/(?:li|p)>\s*<(?:li|p)\b[^>]*>/gi, ' · ')
+            .replace(/<\/?(?:ul|ol|li|p)\b[^>]*>/gi, '')
+            .replace(/^[•\-\*]\s+/, '')
+            .trim()
+        return inline
+    }, [])
+
     const handleAcceptDiff = useCallback(() => {
-        if (!activeDiff || !editor) return
-        const { mergedFullResumeHtml, newFullResumeHtml, replacementHtml, targetText, msgId } = activeDiff
+        const diff = activeDiffRef.current
+        if (!diff || !editor) return false
+        const { mergedFullResumeHtml, newFullResumeHtml, replacementHtml, targetText, msgId } = diff
+        const curHtml = editor.getHTML()
 
         const cleanMerged = mergedFullResumeHtml || newFullResumeHtml
         if (cleanMerged && cleanMerged.length > 50) {
-            // Strip any residual diff tags to ensure pristine clean resume HTML
-            const strippedHtml = cleanMerged
-                .replace(/<del\b[^>]*>[\s\S]*?<\/del>/gi, '')
-                .replace(/<\/?ins\b[^>]*>/gi, '')
-                .replace(/class="kivi-diff-[^"]*"/gi, '')
+            const strippedHtml = cleanDiffMarkup(cleanMerged, 'accept')
+            editor.commands.setContent(strippedHtml, false)
+        } else if (/kivi-diff-|<del\b|<ins\b/i.test(curHtml)) {
+            // showDiff already placed inline <del> + <ins> in the live document:
+            // strictly remove <del> and unwrap <ins> without re-inserting replacementHtml!
+            const strippedHtml = cleanDiffMarkup(curHtml, 'accept')
             editor.commands.setContent(strippedHtml, false)
         } else if (targetText && replacementHtml) {
             const cleanTarget = (targetText || '').trim()
-            const cleanReplacement = parseAndSanitizeSnippet(replacementHtml) || replacementHtml.trim()
+            const sanitized = parseAndSanitizeSnippet(replacementHtml) || replacementHtml.trim()
             const doc = editor.state.doc
             const { charToPos, plainText } = buildDocTextIndex(doc)
             const range = findTextRange(charToPos, plainText, cleanTarget)
             if (range) {
-                editor.chain().focus().setTextSelection(range).insertContent(cleanReplacement).run()
+                const $pos = editor.state.doc.resolve(range.from)
+                const isInsideBlock = $pos.parent.type.name === 'listItem' || $pos.node(-1)?.type.name === 'listItem' || $pos.parent.type.name === 'paragraph'
+                const finalRep = isInsideBlock ? toInlineDiffHtml(sanitized) : sanitized
+                editor.chain().focus().setTextSelection(range).insertContent(finalRep).run()
             } else {
-                editor.commands.insertContent(cleanReplacement)
+                editor.commands.insertContent(toInlineDiffHtml(sanitized))
             }
         } else if (replacementHtml) {
-            editor.commands.insertContent(replacementHtml)
+            editor.commands.insertContent(toInlineDiffHtml(parseAndSanitizeSnippet(replacementHtml) || replacementHtml))
         } else {
-            // Fallback: clean current editor HTML by removing del and unwrapping ins
-            const curHtml = editor.getHTML()
-            const strippedHtml = curHtml
-                .replace(/<del\b[^>]*>[\s\S]*?<\/del>/gi, '')
-                .replace(/<\/?ins\b[^>]*>/gi, '')
-                .replace(/class="kivi-diff-[^"]*"/gi, '')
+            const strippedHtml = cleanDiffMarkup(curHtml, 'accept')
             editor.commands.setContent(strippedHtml, false)
         }
 
+        activeDiffRef.current = null
         setActiveDiff(null)
         onChange?.(editor.getHTML())
 
         window.dispatchEvent(new CustomEvent('kivi-diff-status-change', {
             detail: { status: 'accepted', msgId }
         }))
-    }, [activeDiff, editor, onChange])
+        return true
+    }, [editor, onChange, cleanDiffMarkup, toInlineDiffHtml])
 
     const handleRejectDiff = useCallback(() => {
-        if (!activeDiff || !editor) return
-        const { oldFullResumeHtml, oldDocumentHtml, msgId } = activeDiff
+        const diff = activeDiffRef.current
+        if (!diff || !editor) return false
+        const { oldFullResumeHtml, oldDocumentHtml, msgId } = diff
 
         const restoreHtml = oldFullResumeHtml || oldDocumentHtml
         if (restoreHtml && restoreHtml.length > 20) {
-            editor.commands.setContent(restoreHtml, false)
+            editor.commands.setContent(cleanDiffMarkup(restoreHtml, 'reject'), false)
             onChange?.(editor.getHTML())
         } else {
-            // Fallback: strip ins tags and unwrap del tags from current editor
             const curHtml = editor.getHTML()
-            const revertedHtml = curHtml
-                .replace(/<ins\b[^>]*>[\s\S]*?<\/ins>/gi, '')
-                .replace(/<\/?del\b[^>]*>/gi, '')
-                .replace(/class="kivi-diff-[^"]*"/gi, '')
+            const revertedHtml = cleanDiffMarkup(curHtml, 'reject')
             editor.commands.setContent(revertedHtml, false)
             onChange?.(editor.getHTML())
         }
 
+        activeDiffRef.current = null
         setActiveDiff(null)
         window.dispatchEvent(new CustomEvent('kivi-diff-status-change', {
             detail: { status: 'rejected', msgId }
         }))
-    }, [activeDiff, editor, onChange])
+        return true
+    }, [editor, onChange, cleanDiffMarkup])
 
     const showDiff = useCallback((diffData) => {
         if (!diffData || !editor) return
+
+        // Clear any leftover unresolved diff markup before showing a new inline diff
+        const existingHtml = editor.getHTML()
+        if (/kivi-diff-|<del\b|<ins\b/i.test(existingHtml)) {
+            const prevBaseline = activeDiffRef.current?.oldFullResumeHtml || activeDiffRef.current?.oldDocumentHtml
+            const cleanBase = prevBaseline && prevBaseline.length > 20
+                ? cleanDiffMarkup(prevBaseline, 'reject')
+                : cleanDiffMarkup(existingHtml, 'reject')
+            editor.commands.setContent(cleanBase, false)
+        }
 
         const currentDocHtml = editor.getHTML()
         const payload = {
             ...diffData,
             oldFullResumeHtml: diffData.oldFullResumeHtml || diffData.oldDocumentHtml || currentDocHtml
         }
+        activeDiffRef.current = payload
         setActiveDiff(payload)
 
         // 1. If diffPreviewHtml is provided (with <del class="kivi-diff-del"> and <ins class="kivi-diff-ins">), apply directly
         if (diffData.diffPreviewHtml && diffData.diffPreviewHtml.length > 20) {
             editor.commands.setContent(diffData.diffPreviewHtml, false)
         } else if (diffData.targetText && diffData.replacementHtml) {
-            // 2. Fallback: locate target text and replace with inline del + ins
-            const cleanTarget = (diffData.targetText || '').trim()
-            const cleanReplacement = parseAndSanitizeSnippet(diffData.replacementHtml) || diffData.replacementHtml.trim()
+            // 2. Fallback: locate target text and replace strictly inline inside its existing bullet/paragraph
+            const cleanTarget = (diffData.targetText || '').replace(/^[•\-\*\d\.]+\s*/, '').trim()
+            const sanitized = parseAndSanitizeSnippet(diffData.replacementHtml) || diffData.replacementHtml.trim()
+            const inlineReplacement = toInlineDiffHtml(sanitized)
             const doc = editor.state.doc
             const { charToPos, plainText } = buildDocTextIndex(doc)
             const range = findTextRange(charToPos, plainText, cleanTarget)
-            if (range) {
-                const targetMatchedText = plainText.slice(plainText.indexOf(cleanTarget), plainText.indexOf(cleanTarget) + cleanTarget.length) || cleanTarget
-                const diffSnippet = `<del class="kivi-diff-del">${targetMatchedText}</del> <ins class="kivi-diff-ins">${cleanReplacement}</ins>`
+            if (range && inlineReplacement) {
+                const targetMatchedText = editor.state.doc.textBetween(range.from, range.to, ' ').trim() || cleanTarget
+                const diffSnippet = `<del class="kivi-diff-del">${targetMatchedText}</del> <ins class="kivi-diff-ins">${inlineReplacement}</ins>`
                 editor.chain().focus().setTextSelection(range).insertContent(diffSnippet).run()
             }
         }
@@ -548,13 +769,16 @@ const ResumeEditor = forwardRef(function ResumeEditor(
             }
             updateDiffPillPosition()
         }, 80)
-    }, [editor])
+    }, [editor, cleanDiffMarkup, toInlineDiffHtml])
 
-    // When initialHtml changes externally, update editor content
+    // When initialHtml prop changes externally, update editor content without clobbering active diffs/edits
     useEffect(() => {
-        if (editor && initialHtml) {
+        const initialChanged = prevInitialHtmlRef.current !== initialHtml
+        prevInitialHtmlRef.current = initialHtml
+
+        if (editor && initialHtml && !activeDiffRef.current) {
             const currentHtml = editor.getHTML()
-            if (editor.isEmpty || (currentHtml !== initialHtml && !editor.isFocused)) {
+            if (editor.isEmpty || (initialChanged && currentHtml !== initialHtml && !editor.isFocused)) {
                 editor.commands.setContent(initialHtml, false)
                 onReady?.(editor.getHTML())
             }
@@ -619,7 +843,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
         showDiff,
         acceptDiff: handleAcceptDiff,
         rejectDiff: handleRejectDiff,
-        getActiveDiff: () => activeDiff,
+        getActiveDiff: () => activeDiffRef.current,
         replaceExactText: (targetText, replacementText) => {
             if (!editor || !replacementText) return false
 
@@ -788,7 +1012,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
 
             return false
         },
-    }), [editor])
+    }), [editor, activeDiff, showDiff, handleAcceptDiff, handleRejectDiff, onChange])
 
     // Close dropdowns on click outside
     useEffect(() => {
@@ -805,8 +1029,14 @@ const ResumeEditor = forwardRef(function ResumeEditor(
             if (listDropdownRef.current && !listDropdownRef.current.contains(e.target)) {
                 setIsListDropdownOpen(false)
             }
+            if (alignDropdownRef.current && !alignDropdownRef.current.contains(e.target)) {
+                setIsAlignDropdownOpen(false)
+            }
             if (linkPopoverRef.current && !linkPopoverRef.current.contains(e.target) && !e.target.closest('.tiptap-link-trigger')) {
                 setLinkPopover(prev => ({ ...prev, isOpen: false }))
+            }
+            if (imagePopoverRef.current && !imagePopoverRef.current.contains(e.target) && !e.target.closest('.tiptap-image-trigger')) {
+                setImagePopover(prev => ({ ...prev, isOpen: false }))
             }
         }
         document.addEventListener('mousedown', handleClickOutside)
@@ -832,13 +1062,39 @@ const ResumeEditor = forwardRef(function ResumeEditor(
         setIsFontDropdownOpen(false)
     }
 
-    // ── Font Size selector handler ───────────────────────────────────────
+    // ── Font Size selector handler (also resizes selected or spanned ResumeImage nodes) ──
+    const isImageSelected = Boolean(editor?.isActive('resumeImage'))
+    const selectedImageSize = isImageSelected ? (Number(editor?.getAttributes('resumeImage')?.size) || 104) : null
     const currentFontSize = editor?.getAttributes('textStyle').fontSize || ''
-    const activeFontSizeObj = FONT_SIZE_OPTIONS.find(s => s.value === currentFontSize || s.label === currentFontSize || s.value === `${currentFontSize}pt`) || (currentFontSize ? { label: currentFontSize, value: currentFontSize } : { label: '11 pt', value: '11pt' })
+    const activeFontSizeObj = selectedImageSize
+        ? { label: `${Math.max(5, Math.round(selectedImageSize / 4))} pt`, value: `${Math.max(5, Math.round(selectedImageSize / 4))}pt` }
+        : (FONT_SIZE_OPTIONS.find(s => s.value === currentFontSize || s.label === currentFontSize || s.value === `${currentFontSize}pt`) || (currentFontSize ? { label: currentFontSize, value: currentFontSize } : { label: '11 pt', value: '11pt' }))
 
     const handleSelectFontSize = (size) => {
         if (!editor) return
-        editor.chain().focus().setFontSize(size.value).run()
+        const pt = parseFloat(size.value)
+        const targetImgPx = Number.isFinite(pt) ? Math.max(20, Math.min(240, Math.round(pt * 4))) : 104
+
+        if (editor.isActive('resumeImage')) {
+            editor.chain().focus().updateAttributes('resumeImage', { size: targetImgPx }).run()
+            onChange?.(editor.getHTML())
+        } else {
+            const { from, to } = editor.state.selection
+            let updatedAnyImage = false
+            const tr = editor.state.tr
+
+            editor.state.doc.nodesBetween(from, to, (node, pos) => {
+                if (node.type.name === 'resumeImage') {
+                    tr.setNodeMarkup(pos, undefined, { ...node.attrs, size: targetImgPx })
+                    updatedAnyImage = true
+                }
+            })
+
+            if (updatedAnyImage) {
+                editor.view.dispatch(tr)
+            }
+            editor.chain().focus().setFontSize(size.value).run()
+        }
         setIsFontSizeDropdownOpen(false)
     }
 
@@ -870,6 +1126,21 @@ const ResumeEditor = forwardRef(function ResumeEditor(
         return <List size={14} />
     }
     const isAnyListActive = Boolean(editor?.isActive('bulletList') || editor?.isActive('orderedList') || editor?.isActive('blockquote'))
+
+    // ── Alignment selector helpers ───────────────────────────────────────
+    const ALIGN_OPTIONS = [
+        { value: 'left', label: 'Align Left', Icon: AlignLeft },
+        { value: 'center', label: 'Align Center', Icon: AlignCenter },
+        { value: 'right', label: 'Align Right', Icon: AlignRight },
+        { value: 'justify', label: 'Justify', Icon: AlignJustify },
+    ]
+    const activeAlign = ALIGN_OPTIONS.find(opt => editor?.isActive({ textAlign: opt.value })) || ALIGN_OPTIONS[0]
+    const ActiveAlignIcon = activeAlign.Icon
+    const isNonDefaultAlignActive = Boolean(
+        editor?.isActive({ textAlign: 'center' }) ||
+        editor?.isActive({ textAlign: 'right' }) ||
+        editor?.isActive({ textAlign: 'justify' })
+    )
 
     // ── Link popover open handler ────────────────────────────────────────
     const openLinkPopover = useCallback(() => {
@@ -943,6 +1214,142 @@ const ResumeEditor = forwardRef(function ResumeEditor(
         editor.chain().focus().extendMarkRange('link').unsetLink().run()
         setLinkPopover(prev => ({ ...prev, isOpen: false }))
     }, [editor])
+
+    // ── Insert / Edit Profile Photo handlers ──────────────────────────────
+    const formatBytesLabel = (bytes) => {
+        if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+        if (bytes < 1024) return `${bytes} B`
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+    }
+
+    const openImagePopover = useCallback(() => {
+        if (!editor) return
+        const isExisting = editor.isActive('resumeImage')
+        const attrs = isExisting ? editor.getAttributes('resumeImage') : {}
+
+        setLinkPopover(prev => ({ ...prev, isOpen: false }))
+        setIsFontDropdownOpen(false)
+        setIsFontSizeDropdownOpen(false)
+        setIsHeadingDropdownOpen(false)
+        setIsListDropdownOpen(false)
+        setIsAlignDropdownOpen(false)
+
+        setImagePopover(prev => ({
+            ...prev,
+            isOpen: !prev.isOpen,
+            url: attrs.src || '',
+            shape: attrs.shape || prev.shape || 'rounded',
+            align: attrs.align || prev.align || 'inline',
+            size: Number(attrs.size) || prev.size || 104,
+            isExisting,
+            error: '',
+        }))
+    }, [editor])
+
+    const insertOrUpdatePhotoNode = useCallback(({ src, shape, align, size }) => {
+        if (!editor || !src) return
+        const attrs = {
+            src,
+            alt: 'Profile Photo',
+            shape: shape || 'rounded',
+            align: align || 'inline',
+            size: Number(size) || 104,
+        }
+
+        if (editor.isActive('resumeImage')) {
+            editor.chain().focus().updateAttributes('resumeImage', attrs).run()
+        } else {
+            const shouldPlaceAtTop = !editor.isFocused
+            if (shouldPlaceAtTop) {
+                const targetPos = editor.state.doc.content.size >= 1 ? 1 : 0
+                editor.chain().focus().insertContentAt(targetPos, { type: 'resumeImage', attrs }).run()
+            } else {
+                editor.chain().focus().insertContent({ type: 'resumeImage', attrs }).run()
+            }
+        }
+        onChange?.(editor.getHTML())
+    }, [editor, onChange])
+
+    const handlePhotoOptionChange = useCallback((field, value) => {
+        setImagePopover(prev => {
+            const next = { ...prev, [field]: value }
+            if (editor?.isActive('resumeImage')) {
+                editor.chain().focus().updateAttributes('resumeImage', { [field]: value }).run()
+                onChange?.(editor.getHTML())
+            }
+            return next
+        })
+    }, [editor, onChange])
+
+    const handlePhotoFileChange = useCallback(async (e) => {
+        const file = e.target.files?.[0]
+        e.target.value = ''
+        if (!file) return
+
+        setImagePopover(prev => ({ ...prev, uploading: true, error: '', compressionNote: '' }))
+
+        try {
+            const res = await uploadResumePhoto(file, interviewId)
+            const imageUrl = res?.imageUrl
+            if (!imageUrl) {
+                throw new Error('Server did not return an image URL.')
+            }
+
+            const origLabel = formatBytesLabel(res.originalBytes)
+            const compLabel = formatBytesLabel(res.compressedBytes)
+            const pct = typeof res.savedPercent === 'number' ? res.savedPercent : 0
+            const note = `Stored on Supabase: ${origLabel} -> ${compLabel} (${pct}% compressed)`
+
+            setImagePopover(prev => {
+                insertOrUpdatePhotoNode({
+                    src: imageUrl,
+                    shape: prev.shape,
+                    align: prev.align,
+                    size: prev.size,
+                })
+                return {
+                    ...prev,
+                    url: imageUrl,
+                    uploading: false,
+                    isExisting: true,
+                    isOpen: false,
+                    compressionNote: note,
+                    error: '',
+                }
+            })
+        } catch (err) {
+            const msg = err?.response?.data?.message || err?.message || 'Photo upload failed.'
+            setImagePopover(prev => ({ ...prev, uploading: false, error: msg }))
+        }
+    }, [interviewId, insertOrUpdatePhotoNode])
+
+    const handleApplyImageUrl = useCallback((e) => {
+        e.preventDefault()
+        const raw = (imagePopover.url || '').trim()
+        if (!raw) return
+        if (!/^https?:\/\//i.test(raw)) {
+            setImagePopover(prev => ({ ...prev, error: 'Please enter a valid http:// or https:// image URL or upload a file.' }))
+            return
+        }
+
+        insertOrUpdatePhotoNode({
+            src: raw,
+            shape: imagePopover.shape,
+            align: imagePopover.align,
+            size: imagePopover.size,
+        })
+        setImagePopover(prev => ({ ...prev, isOpen: false, isExisting: true, error: '' }))
+    }, [imagePopover, insertOrUpdatePhotoNode])
+
+    const handleRemoveImage = useCallback(() => {
+        if (!editor) return
+        if (editor.isActive('resumeImage')) {
+            editor.chain().focus().deleteSelection().run()
+            onChange?.(editor.getHTML())
+        }
+        setImagePopover(prev => ({ ...prev, isOpen: false, isExisting: false, url: '', compressionNote: '', error: '' }))
+    }, [editor, onChange])
 
     // ── Paint Format (Copy formatting) handlers ───────────────────────────
     const copyCurrentFormat = useCallback(() => {
@@ -1276,6 +1683,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
                             setIsFontSizeDropdownOpen(false)
                             setIsHeadingDropdownOpen(false)
                             setIsListDropdownOpen(false)
+                            setIsAlignDropdownOpen(false)
                         }}
                         title="Font Family"
                     >
@@ -1320,6 +1728,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
                             setIsFontDropdownOpen(false)
                             setIsHeadingDropdownOpen(false)
                             setIsListDropdownOpen(false)
+                            setIsAlignDropdownOpen(false)
                         }}
                         title="Font Size"
                     >
@@ -1364,6 +1773,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
                             setIsFontDropdownOpen(false)
                             setIsFontSizeDropdownOpen(false)
                             setIsListDropdownOpen(false)
+                            setIsAlignDropdownOpen(false)
                         }}
                         title="Text Style / Heading"
                     >
@@ -1426,6 +1836,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
                             setIsFontDropdownOpen(false)
                             setIsFontSizeDropdownOpen(false)
                             setIsHeadingDropdownOpen(false)
+                            setIsAlignDropdownOpen(false)
                         }}
                         title="Lists & Blocks"
                     >
@@ -1504,19 +1915,56 @@ const ResumeEditor = forwardRef(function ResumeEditor(
 
                 <Divider />
 
-                {/* Alignment */}
-                <ToolBtn onClick={() => editor.chain().focus().setTextAlign('left').run()} active={editor.isActive({ textAlign: 'left' })} title="Align Left">
-                    <AlignLeft size={14} />
-                </ToolBtn>
-                <ToolBtn onClick={() => editor.chain().focus().setTextAlign('center').run()} active={editor.isActive({ textAlign: 'center' })} title="Align Center">
-                    <AlignCenter size={14} />
-                </ToolBtn>
-                <ToolBtn onClick={() => editor.chain().focus().setTextAlign('right').run()} active={editor.isActive({ textAlign: 'right' })} title="Align Right">
-                    <AlignRight size={14} />
-                </ToolBtn>
-                <ToolBtn onClick={() => editor.chain().focus().setTextAlign('justify').run()} active={editor.isActive({ textAlign: 'justify' })} title="Justify">
-                    <AlignJustify size={14} />
-                </ToolBtn>
+                {/* Alignment Dropdown */}
+                <div className="tiptap-font-dropdown-wrap tiptap-list-dropdown-wrap" ref={alignDropdownRef}>
+                    <button
+                        type="button"
+                        className={`tiptap-font-picker-btn tiptap-list-picker-btn ${isAlignDropdownOpen ? 'open' : ''} ${isNonDefaultAlignActive ? 'is-active' : ''}`}
+                        onClick={() => {
+                            setIsAlignDropdownOpen(!isAlignDropdownOpen)
+                            setIsFontDropdownOpen(false)
+                            setIsFontSizeDropdownOpen(false)
+                            setIsHeadingDropdownOpen(false)
+                            setIsListDropdownOpen(false)
+                        }}
+                        title={`Text Alignment (${activeAlign.label})`}
+                        aria-expanded={isAlignDropdownOpen}
+                        aria-haspopup="menu"
+                    >
+                        <span className="list-current-icon">
+                            <ActiveAlignIcon size={14} />
+                        </span>
+                        <ChevronDown size={11} className="font-chevron" />
+                    </button>
+
+                    {isAlignDropdownOpen && (
+                        <div className="tiptap-font-menu tiptap-list-menu" role="menu">
+                            <div className="font-menu-header">Alignment</div>
+                            <div className="font-menu-list">
+                                {ALIGN_OPTIONS.map(({ value, label, Icon }) => {
+                                    const isSelected = editor.isActive({ textAlign: value }) || (value === 'left' && !isNonDefaultAlignActive)
+                                    return (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            className={`font-menu-item list-menu-item ${isSelected ? 'selected' : ''}`}
+                                            onClick={() => {
+                                                editor.chain().focus().setTextAlign(value).run()
+                                                setIsAlignDropdownOpen(false)
+                                            }}
+                                        >
+                                            <div className="item-label-with-icon">
+                                                <Icon size={14} className="item-menu-icon" />
+                                                <span>{label}</span>
+                                            </div>
+                                            {isSelected && <Check size={14} className="font-check-icon" />}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
                 <Divider />
 
@@ -1624,6 +2072,189 @@ const ResumeEditor = forwardRef(function ResumeEditor(
                                             disabled={!linkPopover.url.trim()}
                                         >
                                             Apply
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    )}
+                </div>
+
+                {/* ── Insert / Edit Profile Photo (Supabase Compressed Upload) ── */}
+                <div className="tiptap-dropdown-wrap tiptap-link-wrap" ref={imagePopoverRef}>
+                    <button
+                        type="button"
+                        className={`tiptap-toolbar-btn tiptap-image-trigger ${editor.isActive('resumeImage') || imagePopover.isOpen ? 'active' : ''}`}
+                        onClick={openImagePopover}
+                        title="Insert or edit photo (compressed & saved to Supabase)"
+                        aria-label="Insert photo"
+                    >
+                        <ImagePlus size={14} />
+                    </button>
+
+                    <input
+                        ref={photoFileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                        onChange={handlePhotoFileChange}
+                        style={{ display: 'none' }}
+                    />
+
+                    {imagePopover.isOpen && (
+                        <div className="tiptap-link-popover tiptap-image-popover" onMouseDown={(e) => e.stopPropagation()}>
+                            <div className="link-popover-header">
+                                <span className="popover-title">{imagePopover.isExisting ? 'Edit Photo' : 'Insert Photo'}</span>
+                                <button
+                                    type="button"
+                                    className="popover-close-btn"
+                                    onClick={() => setImagePopover(prev => ({ ...prev, isOpen: false }))}
+                                    aria-label="Close photo dialog"
+                                >
+                                    <X size={13} />
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleApplyImageUrl} className="link-popover-body">
+                                <button
+                                    type="button"
+                                    className="image-upload-dropzone"
+                                    disabled={imagePopover.uploading}
+                                    onClick={() => photoFileInputRef.current?.click()}
+                                >
+                                    {imagePopover.uploading ? (
+                                        <>
+                                            <Loader2 size={14} className="spin" />
+                                            <span>Compressing &amp; uploading…</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Upload size={14} />
+                                            <span>{imagePopover.isExisting ? 'Replace Photo from Device' : 'Upload Photo (Auto-Compressed WebP)'}</span>
+                                        </>
+                                    )}
+                                </button>
+
+                                {imagePopover.compressionNote && (
+                                    <div className="image-compression-badge">{imagePopover.compressionNote}</div>
+                                )}
+
+                                {imagePopover.error && (
+                                    <div className="image-error-badge">{imagePopover.error}</div>
+                                )}
+
+                                <div className="image-options-row">
+                                    <span className="image-option-label">Shape</span>
+                                    <div className="image-pill-group">
+                                        {[
+                                            { id: 'circle', label: 'Circle' },
+                                            { id: 'rounded', label: 'Rounded' },
+                                            { id: 'square', label: 'Square' },
+                                        ].map(opt => (
+                                            <button
+                                                key={opt.id}
+                                                type="button"
+                                                className={`image-option-pill ${imagePopover.shape === opt.id ? 'active' : ''}`}
+                                                onClick={() => handlePhotoOptionChange('shape', opt.id)}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="image-options-row">
+                                    <span className="image-option-label">Align</span>
+                                    <div className="image-pill-group">
+                                        {[
+                                            { id: 'inline', label: 'Inline' },
+                                            { id: 'left', label: 'Left' },
+                                            { id: 'center', label: 'Center' },
+                                            { id: 'right', label: 'Right' },
+                                        ].map(opt => (
+                                            <button
+                                                key={opt.id}
+                                                type="button"
+                                                className={`image-option-pill ${imagePopover.align === opt.id ? 'active' : ''}`}
+                                                onClick={() => handlePhotoOptionChange('align', opt.id)}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="image-options-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <span className="image-option-label">Size ({Number(imagePopover.size) || 104}px · {Math.max(5, Math.round((Number(imagePopover.size) || 104) / 4))}pt)</span>
+                                        <div className="image-pill-group">
+                                            {[
+                                                { px: 44, label: 'XS' },
+                                                { px: 80, label: 'S' },
+                                                { px: 104, label: 'M' },
+                                                { px: 144, label: 'L' },
+                                            ].map(opt => (
+                                                <button
+                                                    key={opt.px}
+                                                    type="button"
+                                                    className={`image-option-pill ${Number(imagePopover.size) === opt.px ? 'active' : ''}`}
+                                                    onClick={() => handlePhotoOptionChange('size', opt.px)}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={20}
+                                        max={240}
+                                        step={2}
+                                        value={Number(imagePopover.size) || 104}
+                                        onChange={(e) => handlePhotoOptionChange('size', Number(e.target.value))}
+                                        className="image-size-slider"
+                                        aria-label="Photo pixel size"
+                                    />
+                                </div>
+
+                                <div className="link-field-group">
+                                    <div className="link-input-wrap">
+                                        <ImagePlus size={13} className="field-icon" />
+                                        <input
+                                            type="text"
+                                            className="link-field-input"
+                                            placeholder="Or paste HTTPS image URL..."
+                                            value={imagePopover.url}
+                                            onChange={(e) => setImagePopover(prev => ({ ...prev, url: e.target.value, error: '' }))}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="link-popover-actions">
+                                    {imagePopover.isExisting && (
+                                        <button
+                                            type="button"
+                                            className="btn-link-remove"
+                                            onClick={handleRemoveImage}
+                                            title="Remove Photo"
+                                        >
+                                            <Trash2 size={13} />
+                                            <span>Remove</span>
+                                        </button>
+                                    )}
+                                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
+                                        <button
+                                            type="button"
+                                            className="btn-link-cancel"
+                                            onClick={() => setImagePopover(prev => ({ ...prev, isOpen: false }))}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="btn-link-apply"
+                                            disabled={!imagePopover.url.trim() || imagePopover.uploading}
+                                        >
+                                            Apply URL
                                         </button>
                                     </div>
                                 </div>
@@ -1797,6 +2428,7 @@ const ResumeEditor = forwardRef(function ResumeEditor(
             <div className="tiptap-canvas-wrap" id="print-root" ref={canvasWrapRef}>
                 <div
                     className="tiptap-a4-page"
+                    data-template={templateId || 'default'}
                     ref={pageRef}
                     style={{ position: 'relative', zoom: pageScale }}
                 >

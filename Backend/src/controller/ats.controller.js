@@ -57,8 +57,9 @@ async function calculateAtsScoreController(req, res) {
         }
 
         // 2. Redis SHA-256 Cache Check (Fast-path < 100ms)
+        const jdKeywords = report?.jdKeywords || [];
         const resumeHash = crypto.createHash('sha256').update(String(resumeContent)).digest('hex');
-        const jdHash = crypto.createHash('sha256').update(String(jobDescription)).digest('hex');
+        const jdHash = crypto.createHash('sha256').update(String(jobDescription) + JSON.stringify(jdKeywords)).digest('hex');
         const cacheKey = `ats_score:${resumeHash}:${jdHash}`;
 
         const cached = await getCache(cacheKey);
@@ -74,6 +75,7 @@ async function calculateAtsScoreController(req, res) {
         const result = await calculateAtsMatchScore({
             resume: resumeContent,
             jobDescription,
+            jdKeywords,
             skipEmbeddings: false
         });
 

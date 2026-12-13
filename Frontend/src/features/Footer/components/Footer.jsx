@@ -1,14 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { subscribeNewsletter } from '../../HelpSupport/services/support.api';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../Auth/hooks/useAuth';
-import { 
-  Sparkles, 
-  Send, 
-  CheckCircle2, 
-  ArrowUp, 
-  Mail
-} from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import '../footer.scss';
 
 // SVG Social Icons
@@ -50,35 +43,6 @@ const YoutubeIcon = () => (
 
 const Footer = ({ theme = 'dark' }) => {
   const { user } = useAuth();
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  // Clean up any previously stored plaintext subscriber emails from localStorage
-  useEffect(() => {
-    try {
-      localStorage.removeItem('kivi_newsletter_subscribers');
-    } catch (_) {}
-  }, []);
-
-  const handleSubscribe = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) return;
-    
-    setSubmitting(true);
-    try {
-      await subscribeNewsletter({ email: cleanEmail });
-    } catch (err) {
-      if (import.meta.env.DEV) {
-        console.warn('Newsletter subscription notice:', err.message);
-      }
-    } finally {
-      setSubscribed(true);
-      setEmail('');
-      setSubmitting(false);
-    }
-  };
 
   const scrollToTop = () => {
     window.scrollTo({
@@ -93,47 +57,6 @@ const Footer = ({ theme = 'dark' }) => {
   return (
     <footer className={`kivi-footer ${theme === 'light' ? 'theme-light' : 'theme-dark'}`}>
       <div className="kivi-footer__container">
-        {/* ===== TOP NEWSLETTER & ANNOUNCEMENT BANNER ===== */}
-        <div className="kivi-footer__newsletter-card">
-          <div className="newsletter-info">
-            <span className="newsletter-badge">
-              <Sparkles size={12} /> WEEKLY CAREER INTELLIGENCE
-            </span>
-            <h3 className="newsletter-heading">Stay Ahead in the Tech Job Market</h3>
-            <p className="newsletter-desc">
-              Get curated technical interview questions, AI prompt tips, ATS resume hacks, and industry hiring trends delivered weekly.
-            </p>
-          </div>
-
-          {subscribed ? (
-            <div className="newsletter-success">
-              <CheckCircle2 size={16} />
-              <span>You're subscribed! Welcome to the KIVI-AI Community.</span>
-            </div>
-          ) : (
-            <form className="newsletter-form" onSubmit={handleSubscribe}>
-              <div className="newsletter-input-wrap">
-                <Mail size={15} className="mail-icon" />
-                <input 
-                  type="email" 
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your work or personal email..."
-                  required
-                />
-              </div>
-              <button 
-                type="submit" 
-                className="newsletter-btn"
-                disabled={submitting}
-              >
-                <span>{submitting ? 'Subscribing...' : 'Subscribe Free'}</span>
-                <Send size={13} />
-              </button>
-            </form>
-          )}
-        </div>
-
         {/* ===== 5-COLUMN MAIN NAVIGATION GRID ===== */}
         <div className="kivi-footer__grid">
           {/* Column 1: Brand & Mission */}
@@ -311,9 +234,9 @@ const Footer = ({ theme = 'dark' }) => {
           </div>
 
           <div className="bottom-right">
-            <button 
-              type="button" 
-              className="back-to-top-btn" 
+            <button
+              type="button"
+              className="back-to-top-btn"
               onClick={scrollToTop}
               title="Back to Top"
             >
@@ -328,4 +251,3 @@ const Footer = ({ theme = 'dark' }) => {
 };
 
 export default Footer;
-

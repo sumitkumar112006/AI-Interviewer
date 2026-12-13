@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { DEFAULT_RESUME_TEMPLATE_ID, VALID_RESUME_TEMPLATE_IDS } = require('../constants/resumeTemplates');
 /**
  * -job description schema - string
  * -resume text - string
@@ -158,6 +159,14 @@ const interviewReportSchema = new mongoose.Schema({
     technicalQuestions: [technicalQuestionSchema],
     behavioralQuestion: [behavioralQuestionSchema],
     skillGaps: [skillGapSchema],
+    jdKeywords: {
+        type: [{
+            name: { type: String, trim: true },
+            category: { type: String, default: "TECHNICAL_SKILLS", trim: true },
+            isMandatory: { type: Boolean, default: false }
+        }],
+        default: []
+    },
     preparationPlan: [interviewPreparationPlanSchema],
     completedTasks: {
         type: [String],
@@ -176,6 +185,19 @@ const interviewReportSchema = new mongoose.Schema({
     generatedResumeHtml: {
         type: String,
         default: ""
+    },
+    profilePhotoUrl: {
+        type: String,
+        default: ""
+    },
+    profilePhotoPath: {
+        type: String,
+        default: ""
+    },
+    resumeTemplate: {
+        type: String,
+        enum: VALID_RESUME_TEMPLATE_IDS,
+        default: DEFAULT_RESUME_TEMPLATE_ID
     },
     resumeSkills: {
         type: [String],

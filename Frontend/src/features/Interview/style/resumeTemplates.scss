@@ -1,0 +1,936 @@
+/* ============================================================================
+   KIVI-AI Resume Template Stylesheets (v1)
+   Applies distinct visual styling per template ID (`data-template="..."`)
+   without mutating 'default' so legacy DB resumes stay 100% intact.
+
+   Supports BOTH:
+   1. Standard TipTap / AI semantic HTML (h1, h2, h3, p, ul, li, hr, a, img)
+   2. Structured multi-column / banner / timeline classes (.tpl-*)
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   Shared Helpers for Structured Wireframe / Multi-Column Templates (.tpl-*)
+   ---------------------------------------------------------------------------- */
+.tiptap-a4-page {
+    .tpl-skeleton-bar {
+        display: block;
+        height: 8px;
+        border-radius: 4px;
+        background: rgba(148, 163, 184, 0.28);
+
+        &.is-strong {
+            background: rgba(100, 116, 139, 0.42);
+            height: 10px;
+        }
+
+        &.is-accent {
+            background: currentColor;
+            opacity: 0.35;
+        }
+
+        &.is-sm {
+            height: 6px;
+        }
+    }
+
+    .tpl-right {
+        float: right;
+        font-weight: 500;
+    }
+
+    .tpl-entry {
+        margin-bottom: 10px;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .tpl-entry-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+    }
+
+    .tpl-entry-sub {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        margin-top: 1px;
+    }
+
+    .tpl-bullet-list {
+        margin: 4px 0 0 0;
+        padding-left: 16px;
+    }
+
+    .tpl-photo-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #e2e8f0;
+        color: #94a3b8;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+}
+
+/* ============================================================================
+   1. AWESOME CV  (`data-template="awesome-cv"`)
+   Executive Cool-Gray Left Sidebar + Steel-Blue Prefix Pill Headings
+   ============================================================================ */
+.tiptap-a4-page[data-template="awesome-cv"] {
+    padding: 40px 48px;
+    font-family: 'DM Sans', 'Calibri', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    .tiptap-prose {
+        font-family: 'DM Sans', 'Calibri', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #1f2937;
+        line-height: 1.32;
+
+        /* Edge-to-edge split layout when structural container is used */
+        .tpl-awesome-shell {
+            display: grid;
+            grid-template-columns: 31% 69%;
+            width: calc(100% + 96px) !important;
+            max-width: none !important;
+            min-height: 1123px;
+            margin: -40px -48px !important;
+        }
+
+        .tpl-awesome-sidebar {
+            background: #e5e7eb !important;
+            padding: 28px 20px 28px 22px;
+            color: #1f2937;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .tpl-awesome-main {
+            background: #ffffff !important;
+            padding: 26px 32px 28px 26px;
+            color: #1f2937;
+        }
+
+        .tpl-awesome-name {
+            font-size: 20pt;
+            font-weight: 500;
+            line-height: 1.12;
+            color: #17537d;
+            margin: 0 0 4px 0;
+            letter-spacing: -0.02em;
+        }
+
+        .tpl-awesome-role {
+            font-size: 10.5pt;
+            font-weight: 400;
+            color: #374151;
+            text-align: right;
+            margin: 0 0 8px 0;
+            line-height: 1.25;
+        }
+
+        .tpl-contact-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 8.5pt;
+            color: #1f2937;
+            margin-bottom: 5px;
+        }
+
+        .tpl-icon-circle {
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            background: #17537d !important;
+            color: #ffffff !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            flex-shrink: 0;
+        }
+
+        .tpl-sidebar-heading {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13pt;
+            font-weight: 500;
+            color: #1f2937;
+            margin: 8px 0 6px 0;
+
+            &::after {
+                content: '';
+                flex: 1;
+                height: 1px;
+                background: #4b5563;
+            }
+        }
+
+        .tpl-skill-item {
+            margin-bottom: 7px;
+        }
+
+        .tpl-skill-label {
+            font-size: 8.5pt;
+            font-weight: 500;
+            color: #1f2937;
+            margin-bottom: 3px;
+            display: block;
+        }
+
+        .tpl-skill-track {
+            width: 100%;
+            height: 7px;
+            background: #cbd5e1 !important;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tpl-skill-fill {
+            height: 100%;
+            background: #17537d !important;
+        }
+
+        .tpl-awesome-section-head {
+            display: flex;
+            align-items: center;
+            font-size: 15pt;
+            font-weight: 400;
+            color: #4b5563;
+            margin: 14px 0 8px 0;
+            letter-spacing: -0.01em;
+
+            &:first-child {
+                margin-top: 0;
+            }
+
+            .tpl-prefix {
+                display: inline-block;
+                background: #17537d !important;
+                color: #ffffff !important;
+                border-radius: 4px;
+                padding: 1px 4px 2px 4px;
+                margin-right: 1px;
+                font-weight: 500;
+                line-height: 1.05;
+
+                &.is-muted {
+                    background: #9ca3af !important;
+                }
+            }
+        }
+
+        .tpl-dated-row {
+            display: grid;
+            grid-template-columns: 78px 1fr;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 8.8pt;
+        }
+
+        .tpl-dated-years {
+            color: #374151;
+            font-size: 8.2pt;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Semantic TipTap Styling (for single-column AI/TipTap resumes) */
+        > h1 {
+            font-size: 21pt;
+            font-weight: 600;
+            color: #17537d;
+            text-align: left;
+            letter-spacing: -0.02em;
+            margin: 0 0 0.12em 0;
+            padding-bottom: 0.15em;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        > h1 + p {
+            text-align: left !important;
+            color: #4b5563;
+            font-size: 9pt;
+            margin-bottom: 0.7em;
+        }
+
+        > h2 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5pt;
+            font-weight: 700;
+            text-transform: none;
+            letter-spacing: -0.01em;
+            color: #374151;
+            border-bottom: none;
+            padding: 0.18em 0;
+            margin: 0.65em 0 0.3em;
+
+            &::before {
+                content: '';
+                display: inline-block;
+                width: 24px;
+                height: 15px;
+                border-radius: 3px;
+                background: #17537d;
+                flex-shrink: 0;
+            }
+
+            &::after {
+                content: '';
+                flex: 1;
+                height: 1px;
+                background: #d1d5db;
+            }
+        }
+
+        > h3 {
+            color: #17537d;
+            font-size: 10pt;
+            font-weight: 600;
+            margin: 0.45em 0 0.12em;
+        }
+
+        a {
+            color: #17537d !important;
+        }
+
+        blockquote {
+            border-left-color: #17537d;
+            background: #f3f4f6 !important;
+            padding: 6px 10px;
+            border-radius: 0 4px 4px 0;
+        }
+    }
+}
+
+/* ============================================================================
+   2. DEVELOPER CV  (`data-template="developer-cv"`)
+   Boxed Cobalt Name Blocks + Capsule Section Badges + Dashed Tech Chips
+   ============================================================================ */
+.tiptap-a4-page[data-template="developer-cv"] {
+    padding: 36px 44px;
+    font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    .tiptap-prose {
+        font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #1e293b;
+        line-height: 1.3;
+
+        /* Structured Header Layout */
+        .tpl-dev-header {
+            display: grid;
+            grid-template-columns: 74px 1fr auto;
+            gap: 14px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .tpl-dev-photo-frame {
+            width: 74px;
+            height: 74px;
+            border: 2.5px solid #165a8e;
+            padding: 3px;
+            background: #ffffff !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tpl-dev-name-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+
+        .tpl-dev-name-box {
+            display: inline-block;
+            background: #165a8e !important;
+            color: #ffffff !important;
+            font-size: 14.5pt;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            line-height: 1.1;
+        }
+
+        .tpl-dev-role {
+            font-size: 10.5pt;
+            color: #475569;
+            font-weight: 500;
+            margin: 0 0 3px 0;
+        }
+
+        .tpl-dev-tagline {
+            font-size: 7.2pt;
+            font-weight: 700;
+            color: #334155;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .tpl-dev-contacts {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 8pt;
+            color: #475569;
+            text-align: left;
+            min-width: 120px;
+        }
+
+        /* Capsule Section Bar */
+        .tpl-dev-section-bar {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            margin: 12px 0 9px 0;
+
+            .tpl-dev-pill {
+                display: inline-block;
+                background: #165a8e !important;
+                color: #ffffff !important;
+                font-size: 7.8pt;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                padding: 3px 12px;
+                border-radius: 9999px;
+                flex-shrink: 0;
+            }
+
+            &::after {
+                content: '';
+                flex: 1;
+                height: 1px;
+                border-bottom: 1px dashed #94a3b8;
+            }
+        }
+
+        .tpl-dev-entry {
+            display: grid;
+            grid-template-columns: 92px 1fr;
+            gap: 12px;
+            margin-bottom: 10px;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .tpl-dev-dates {
+            font-size: 8pt;
+            color: #64748b;
+            font-variant-numeric: tabular-nums;
+            padding-top: 1px;
+        }
+
+        .tpl-tech-chip {
+            display: inline-block;
+            background: #cbd5e1 !important;
+            color: #1e293b;
+            border: 1px dashed #94a3b8;
+            border-radius: 3px;
+            font-size: 7.2pt;
+            font-weight: 600;
+            padding: 1.5px 6px;
+            margin: 0 4px 4px 0;
+        }
+
+        .tpl-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 10px;
+        }
+
+        /* Semantic TipTap Styling (single-column AI/TipTap compatibility) */
+        > h1 {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            background: #165a8e !important;
+            color: #ffffff !important;
+            font-size: 16.5pt;
+            font-weight: 800;
+            text-align: left !important;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 10px 16px;
+            margin: 0 0 0.35em 0;
+            border-radius: 4px;
+            line-height: 1.2;
+
+            &::after {
+                content: '';
+                display: table;
+                clear: both;
+            }
+        }
+
+        > h1 + p {
+            text-align: left !important;
+            color: #475569;
+            font-size: 8.8pt;
+            padding-bottom: 0.55em;
+            border-bottom: 1px dashed #cbd5e1;
+            margin-bottom: 0.5em;
+        }
+
+        > h2 {
+            display: inline-flex;
+            align-items: center;
+            align-self: flex-start;
+            background: #165a8e !important;
+            color: #ffffff !important;
+            font-size: 8.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            border-radius: 9999px;
+            border-bottom: none;
+            padding: 4px 13px;
+            margin: 0.75em 0 0.45em;
+            box-shadow: 0 1px 2px rgba(22, 90, 142, 0.18);
+        }
+
+        > h3 {
+            color: #0f172a;
+            font-size: 9.8pt;
+            font-weight: 700;
+            margin: 0.4em 0 0.12em;
+        }
+
+        a {
+            color: #165a8e !important;
+        }
+
+        blockquote {
+            border-left-color: #165a8e;
+        }
+    }
+}
+
+/* ============================================================================
+   3. HEADER BANNER  (`data-template="header-banner"`)
+   Terracotta Top Band + Serif Editorial Headings + Two-Column Density
+   ============================================================================ */
+.tiptap-a4-page[data-template="header-banner"] {
+    padding: 40px 48px;
+    font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    .tiptap-prose {
+        font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #1f2937;
+        line-height: 1.32;
+
+        /* Structured Full-Bleed Header Band */
+        .tpl-banner-shell {
+            width: calc(100% + 96px) !important;
+            max-width: none !important;
+            margin: -40px -48px 0 -48px !important;
+        }
+
+        .tpl-banner-top {
+            background: #9e4e2a !important;
+            color: #ffffff !important;
+            padding: 18px 48px;
+            min-height: 108px;
+            display: grid;
+            grid-template-columns: 104px 1fr;
+            gap: 24px;
+            align-items: center;
+            position: relative;
+        }
+
+        .tpl-banner-photo-box {
+            width: 104px;
+            height: 112px;
+            background: #e5e7eb !important;
+            border: 3px solid #ffffff;
+            border-radius: 4px;
+            transform: translateY(14px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .tpl-banner-name {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 22pt;
+            font-weight: 700;
+            color: #ffffff !important;
+            margin: 0 0 4px 0;
+            line-height: 1.1;
+        }
+
+        .tpl-banner-role {
+            font-size: 10pt;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.9) !important;
+            margin: 0;
+        }
+
+        .tpl-banner-contacts {
+            background: #ffffff !important;
+            padding: 10px 48px 12px 176px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            font-size: 8.2pt;
+            color: #374151;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .tpl-banner-body {
+            display: grid;
+            grid-template-columns: 31% 69%;
+            gap: 24px;
+            padding: 14px 48px 28px 48px;
+            background: #ffffff !important;
+        }
+
+        .tpl-terracotta-h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 12.5pt;
+            font-weight: 600;
+            color: #9e4e2a;
+            margin: 12px 0 5px 0;
+            line-height: 1.2;
+
+            &:first-child {
+                margin-top: 0;
+            }
+        }
+
+        /* Semantic TipTap Styling (for single-column AI/TipTap resumes) */
+        > h1 {
+            width: calc(100% + 96px) !important;
+            max-width: none !important;
+            margin: -40px -48px 0 -48px !important;
+            padding: 24px 48px 12px 48px;
+            background: #9e4e2a !important;
+            color: #ffffff !important;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 21pt;
+            font-weight: 700;
+            text-align: left !important;
+            letter-spacing: -0.01em;
+        }
+
+        > h1 + p {
+            width: calc(100% + 96px) !important;
+            max-width: none !important;
+            margin: 0 -48px 0.85em -48px !important;
+            padding: 8px 48px 10px 48px;
+            background: #fdf8f6 !important;
+            border-bottom: 2px solid #9e4e2a;
+            text-align: left !important;
+            font-size: 8.8pt;
+            color: #374151;
+
+            a {
+                color: #9e4e2a !important;
+            }
+        }
+
+        > h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 12.5pt;
+            font-weight: 700;
+            text-transform: none;
+            letter-spacing: 0;
+            color: #9e4e2a;
+            border-bottom: 1px solid rgba(158, 78, 42, 0.25);
+            padding-bottom: 0.14em;
+            margin: 0.7em 0 0.32em;
+        }
+
+        > h3 {
+            color: #111827;
+            font-size: 10pt;
+            font-weight: 700;
+            margin: 0.45em 0 0.12em;
+        }
+
+        a {
+            color: #9e4e2a !important;
+        }
+
+        blockquote {
+            border-left-color: #9e4e2a;
+        }
+    }
+}
+
+/* ============================================================================
+   4. JAKE'S RESUME  (`data-template="jakes-resume"`)
+   Classic LaTeX Computer-Modern / Times Serif ATS Gold Standard
+   ============================================================================ */
+.tiptap-a4-page[data-template="jakes-resume"] {
+    padding: 36px 46px;
+    font-family: 'Times New Roman', Georgia, 'Liberation Serif', serif;
+
+    .tiptap-prose {
+        font-family: 'Times New Roman', Georgia, 'Liberation Serif', serif;
+        font-size: 10pt;
+        line-height: 1.18;
+        color: #000000;
+
+        > h1,
+        .tpl-jake-name {
+            font-family: 'Times New Roman', Georgia, serif;
+            font-size: 21pt;
+            font-weight: 700;
+            color: #000000;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin: 0 0 4px 0;
+            line-height: 1.12;
+        }
+
+        > h1 + p,
+        .tpl-jake-contact {
+            text-align: center !important;
+            font-size: 9.2pt;
+            color: #111827;
+            margin: 0 0 10px 0;
+            line-height: 1.3;
+        }
+
+        > h2,
+        .tpl-jake-h2 {
+            font-family: 'Times New Roman', Georgia, serif;
+            font-size: 10.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #000000;
+            border-bottom: 1px solid #000000;
+            padding-bottom: 2px;
+            margin: 10px 0 5px 0;
+        }
+
+        > h3 {
+            font-family: 'Times New Roman', Georgia, serif;
+            font-size: 10pt;
+            font-weight: 700;
+            color: #000000;
+            margin: 5px 0 2px 0;
+        }
+
+        p {
+            color: #000000;
+            line-height: 1.2;
+            margin: 0 0 3px 0;
+        }
+
+        ul {
+            margin: 2px 0 5px 0;
+            padding-left: 16px;
+        }
+
+        li {
+            color: #000000;
+            line-height: 1.2;
+            margin: 1.5px 0;
+        }
+
+        a {
+            color: #000000 !important;
+            text-decoration: underline;
+            font-weight: 400;
+        }
+
+        blockquote {
+            border-left-color: #000000;
+        }
+    }
+}
+
+/* ============================================================================
+   5. TIMELINE CV  (`data-template="timeline-cv"`)
+   Centered Circular Portrait + Sage-Teal Accents + Vertical Rail Markers
+   ============================================================================ */
+.tiptap-a4-page[data-template="timeline-cv"] {
+    padding: 36px 46px;
+    font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    .tiptap-prose {
+        font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #1f2937;
+        line-height: 1.32;
+
+        /* Centered Top Header */
+        .tpl-timeline-header {
+            text-align: center;
+            padding-bottom: 14px;
+            margin-bottom: 14px;
+        }
+
+        .tpl-timeline-avatar {
+            width: 84px;
+            height: 84px;
+            border-radius: 9999px;
+            background: #e5e7eb !important;
+            margin: 0 auto 8px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .tpl-timeline-name {
+            font-size: 19pt;
+            font-weight: 500;
+            color: #111827;
+            margin: 0 0 2px 0;
+            letter-spacing: -0.02em;
+        }
+
+        .tpl-timeline-role {
+            font-size: 9.5pt;
+            color: #6b7280;
+            margin: 0 0 6px 0;
+        }
+
+        .tpl-timeline-contacts {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+            font-size: 8.2pt;
+            color: #4b5563;
+        }
+
+        .tpl-timeline-grid {
+            display: grid;
+            grid-template-columns: 29% 71%;
+            gap: 24px;
+        }
+
+        .tpl-sage-h2 {
+            font-size: 12pt;
+            font-weight: 500;
+            color: #5a776f;
+            margin: 12px 0 6px 0;
+            line-height: 1.2;
+
+            &:first-child {
+                margin-top: 0;
+            }
+        }
+
+        .tpl-rail {
+            position: relative;
+            padding-left: 16px;
+            border-left: 1.5px solid #9ca3af;
+            margin-left: 4px;
+        }
+
+        .tpl-rail-item {
+            position: relative;
+            padding-bottom: 11px;
+            page-break-inside: avoid;
+            break-inside: avoid;
+
+            &:last-child {
+                padding-bottom: 2px;
+            }
+
+            &::before {
+                content: '';
+                position: absolute;
+                left: -21px;
+                top: 3px;
+                width: 9px;
+                height: 9px;
+                border-radius: 9999px;
+                border: 1.5px solid #4b5563;
+                background: #ffffff !important;
+            }
+        }
+
+        /* Semantic TipTap Styling (for single-column AI/TipTap resumes) */
+        img.kivi-resume-photo {
+            border-radius: 9999px !important;
+        }
+
+        > h1 {
+            font-size: 19pt;
+            font-weight: 600;
+            color: #111827;
+            text-align: center;
+            margin: 0 0 0.14em 0;
+            letter-spacing: -0.02em;
+        }
+
+        > h1 + p {
+            text-align: center !important;
+            font-size: 8.8pt;
+            color: #5a776f;
+            padding-bottom: 0.65em;
+            margin-bottom: 0.7em;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        > h2 {
+            font-size: 11.5pt;
+            font-weight: 600;
+            text-transform: none;
+            letter-spacing: 0;
+            color: #5a776f;
+            border-bottom: none;
+            padding-bottom: 0;
+            margin: 0.75em 0 0.35em;
+        }
+
+        /* Vertical timeline rail + hollow ring nodes on role headings in TipTap */
+        > h3 {
+            position: relative;
+            padding-left: 16px;
+            margin: 0.45em 0 0.15em 5px;
+            border-left: 1.5px solid #9ca3af;
+            color: #111827;
+            font-size: 9.8pt;
+            font-weight: 700;
+
+            &::before {
+                content: '';
+                position: absolute;
+                left: -5.5px;
+                top: 2px;
+                width: 9px;
+                height: 9px;
+                border-radius: 9999px;
+                border: 1.5px solid #4b5563;
+                background: #ffffff !important;
+            }
+        }
+
+        > h3 + ul,
+        > h3 + p {
+            margin-left: 5px;
+            padding-left: 22px;
+            border-left: 1.5px solid #e5e7eb;
+        }
+
+        a {
+            color: #4f6d65 !important;
+        }
+
+        blockquote {
+            border-left-color: #5a776f;
+        }
+    }
+}

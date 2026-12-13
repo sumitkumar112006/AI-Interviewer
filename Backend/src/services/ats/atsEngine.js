@@ -15,7 +15,7 @@ const { WEIGHT_PROFILES } = require('./config/weights.config');
 const { TECH_CATALOG } = require('./config/aliases.config');
 const { parseJobDescription } = require('./parsers/jdParser');
 const { parseResume } = require('./parsers/resumeParser');
-const { matchSingleRequirement } = require('./matchers/requirementMatcher');
+const { matchSingleRequirement, CONTEXT_TIERS, toCanonical } = require('./matchers/requirementMatcher');
 const { calculateControlledPenalty } = require('./scoring/controlledPenalty');
 const { embedTextWithCache, embedBatch } = require('./matchers/embeddingService');
 
@@ -74,10 +74,11 @@ function computeProjectScore(projects = [], matches = []) {
  * @param {Object} params
  * @param {string} params.resume - Resume plain text or TipTap HTML
  * @param {string} params.jobDescription - Job description text
+ * @param {Array<Object|string>} [params.jdKeywords=[]] - Pre-extracted JD keywords saved on the InterviewReport
  * @param {boolean} [params.skipEmbeddings=false] - If true, evaluates deterministically only
  * @returns {Promise<Object>} { ats_score: number, confidence: number, breakdown: Object }
  */
-async function calculateAtsMatchScore({ resume = '', jobDescription = '', skipEmbeddings = false }) {
+async function calculateAtsMatchScore({ resume = '', jobDescription = '', jdKeywords = [], skipEmbeddings = false }) {
     const atsStartTime = Date.now();
     return tracer.startActiveSpan('kivi.ats.calculate', {
         attributes: {
@@ -86,35 +87,88 @@ async function calculateAtsMatchScore({ resume = '', jobDescription = '', skipEm
         }
     }, async (span) => {
         try {
-            // 1. Structured Parsing
+            // 1. Structured Parsing + Stored Report JD Keywords Merge (zero extra LLM call)
     const parsedJD = parseJobDescription(jobDescription);
-    const parsedResume = parseResume(resume);
+    const normalizedExtraKeywords = Array.isArray(jdKeywords)
+        ? jdKeywords
+            .map(item => typeof item === 'string'
+                ? { name: item.trim(), category: 'TECHNICAL_SKILLS', isMandatory: false }
+                : {
+                    name: String(item?.name || '').trim(),
+                    category: String(item?.category || 'TECHNICAL_SKILLS').trim().toUpperCase(),
+                    isMandatory: Boolean(item?.isMandatory)
+                })
+            .filter(item => item.name.length >= 2)
+        : [];
+
+    if (normalizedExtraKeywords.length > 0) {
+        const seenCanonicals = new Set(
+            parsedJD.requirements.map(r => toCanonical(r.name))
+        );
+        let extraIdx = 0;
+        for (const kw of normalizedExtraKeywords) {
+            const canonical = toCanonical(kw.name);
+            if (!canonical || seenCanonicals.has(canonical)) continue;
+            seenCanonicals.add(canonical);
+            const resolvedCategory = TECH_CATALOG[kw.category]
+                ? kw.category
+                : (kw.category === 'DOMAIN' ? 'DOMAIN' : 'TECHNICAL_SKILLS');
+            parsedJD.requirements.push({
+                id: `req_llm_${extraIdx++}`,
+                name: kw.name,
+                canonical,
+                aliases: [],
+                category: resolvedCategory,
+                isMandatory: kw.isMandatory,
+                criticality: kw.isMandatory ? 'CRITICAL' : 'HIGH'
+            });
+        }
+    }
+
+    const extraScanTerms = parsedJD.requirements.map(r => r.name);
+    const parsedResume = parseResume(resume, extraScanTerms);
 
     // 2. Select Adaptive Weight Profile
     const profileKey = parsedJD.archetype || 'SOFTWARE_ENGINEER';
     const weights = WEIGHT_PROFILES[profileKey] || WEIGHT_PROFILES.SOFTWARE_ENGINEER;
 
-    // 3. Optional Semantic Embedding Preparation
+    // 3. Optional Semantic Embedding Preparation (batched, highest context tier preserved)
     let reqEmbeddings = new Map();
     let evidenceVectors = [];
 
     if (!skipEmbeddings && parsedJD.requirements.length > 0) {
         try {
-            // Embed JD requirements (only uncached ones hit the API)
-            for (const req of parsedJD.requirements) {
-                const vec = await embedTextWithCache(req.name);
-                if (vec) reqEmbeddings.set(req.id, vec);
+            // Embed JD requirements concurrently via bounded batches
+            const reqPayload = parsedJD.requirements.map(req => ({ id: req.id, text: req.name }));
+            const embeddedReqs = await embedBatch(reqPayload, 5);
+            for (const er of embeddedReqs) {
+                if (er?.vector) reqEmbeddings.set(er.id, er.vector);
             }
 
-            // Embed unique candidate evidence items
-            const uniqueTokens = Array.from(new Set(parsedResume.evidenceList.map(e => e.name.toLowerCase())))
-                .slice(0, 30) // Bound to top candidate items for latency safety
-                .map(name => {
-                    const ev = parsedResume.evidenceList.find(e => e.name.toLowerCase() === name);
-                    return { name: ev.name, text: `${ev.section}: ${ev.name}`, contextTier: ev.contextTier };
-                });
+            // Pick the HIGHEST contextTier occurrence for every unique evidence token (prevents SKILL_LIST 0.40 from shadowing PROFESSIONAL_EXP 1.0)
+            const bestEvidenceByName = new Map();
+            for (const ev of parsedResume.evidenceList) {
+                if (!ev?.name) continue;
+                const key = ev.name.toLowerCase();
+                const tierRank = CONTEXT_TIERS[ev.contextTier] || 0.40;
+                const existing = bestEvidenceByName.get(key);
+                if (!existing || tierRank > (CONTEXT_TIERS[existing.contextTier] || 0.40)) {
+                    bestEvidenceByName.set(key, ev);
+                }
+            }
 
-            evidenceVectors = await embedBatch(uniqueTokens);
+            // Sort highest-proof tiers first (PROFESSIONAL_EXP -> INTERNSHIP -> PROJECT -> ...) before bounding
+            const prioritizedTokens = Array.from(bestEvidenceByName.values())
+                .sort((a, b) => (CONTEXT_TIERS[b.contextTier] || 0.40) - (CONTEXT_TIERS[a.contextTier] || 0.40))
+                .slice(0, 60)
+                .map(ev => ({ name: ev.name, text: `${ev.section}: ${ev.name}`, contextTier: ev.contextTier }));
+
+            // Include full action bullets so RESPONSIBILITY sentences can match semantically
+            const bulletTokens = (parsedResume.evidenceBullets || [])
+                .slice(0, 25)
+                .map(b => ({ name: b.name, text: `${b.section}: ${b.rawText}`, contextTier: b.contextTier }));
+
+            evidenceVectors = await embedBatch([...prioritizedTokens, ...bulletTokens], 5);
         } catch (embErr) {
             console.warn('[AtsEngine] Embedding step fallback to deterministic:', embErr.message);
         }
@@ -152,7 +206,7 @@ async function calculateAtsMatchScore({ resume = '', jobDescription = '', skipEm
         return sum / items.length;
     };
 
-    const techCategories = Object.keys(TECH_CATALOG);
+    const techCategories = [...Object.keys(TECH_CATALOG), 'TECHNICAL_SKILLS'];
     const technicalSkillsScore = getAvgScore(r => techCategories.includes(r.category));
     const requiredQualsScore = getAvgScore(r => r.isMandatory);
     const responsibilitiesScore = getAvgScore(r => r.category === 'RESPONSIBILITY');
@@ -195,6 +249,17 @@ async function calculateAtsMatchScore({ resume = '', jobDescription = '', skipEm
     const missingOther = evaluationResults.filter(r => !techCategories.includes(r.category) && r.score === 0).map(r => r.requirementName);
     const matchedOther = evaluationResults.filter(r => !techCategories.includes(r.category) && r.score > 0).map(r => r.requirementName);
 
+    // Skills found only in Skills List / Summary / Certifications (<= 0.65 context weight) instead of Experience/Projects
+    const contextUpgradeCandidates = evaluationResults
+        .filter(r => techCategories.includes(r.category) && r.score > 0 && r.contextWeight <= 0.65)
+        .map(r => ({
+            name: r.requirementName,
+            category: r.category,
+            isMandatory: Boolean(r.isMandatory),
+            currentWeight: Number((r.contextWeight || 0.65).toFixed(2)),
+            matchedVia: r.matchedVia
+        }));
+
     span.setStatus({ code: SpanStatusCode.OK });
             recordAtsAnalysis({
                 mode: skipEmbeddings ? 'deterministic' : 'hybrid',
@@ -227,6 +292,7 @@ async function calculateAtsMatchScore({ resume = '', jobDescription = '', skipEm
                         missing: missingOther,
                         matched: matchedOther
                     },
+                    contextUpgradeCandidates,
                     totalRequirements: evaluationResults.length,
                     matchedRequirements: evaluationResults.filter(r => r.score > 0).length
                 }

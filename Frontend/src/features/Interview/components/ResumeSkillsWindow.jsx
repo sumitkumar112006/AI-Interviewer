@@ -42,7 +42,10 @@ export default function ResumeSkillsWindow({
     missingKeywords = [],
     onInsertKeyword = null,
     atsScore = 80,
-    atsBreakdown = null
+    atsBreakdown = null,
+    atsImprovements = null,
+    onFixWithAi = null,
+    fixingKey = null
 }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'new' | 'previous' | 'omitted' | 'older' | 'missing'
@@ -257,56 +260,131 @@ export default function ResumeSkillsWindow({
         }).length;
     }, [olderList, currentSkillsLowerSet]);
 
-    // Actionable ATS Improvement Suggestions
+    // Actionable ATS Improvement Suggestions (Grounded live backend diagnostics + safe initial fallback)
+    const potentialScore = useMemo(() => {
+        if (typeof atsImprovements?.potentialAtsScore === 'number') {
+            return Math.max(atsScore, atsImprovements.potentialAtsScore);
+        }
+        const fallbackGain = Math.min(20, (Array.isArray(missingKeywords) ? missingKeywords.length : 0) * 2);
+        return Math.min(98, atsScore + fallbackGain);
+    }, [atsImprovements, atsScore, missingKeywords]);
+
+    const scoreGainPotential = Math.max(0, potentialScore - atsScore);
+
     const suggestionsList = useMemo(() => {
-        const list = [];
-        
-        // 1. Critical Missing Skills
+        const sec = atsImprovements?.sectionImprovements;
+        if (sec) {
+            const list = [];
+
+            // 1. Missing Critical & High-Impact JD Keywords (with per-skill exact deterministic gains)
+            (sec.SKILLS || []).forEach((item, idx) => {
+                const skillItems = Array.isArray(item.skillItems) && item.skillItems.length > 0
+                    ? item.skillItems
+                    : (item.skillsToAdd || []).map(name => ({ name, estimatedGain: 2 }));
+                if (skillItems.length > 0) {
+                    list.push({
+                        id: `skills-gap-${idx}`,
+                        type: 'critical',
+                        title: item.title || 'Add Missing Technical Skills',
+                        badge: `+${item.estimatedGain || 4} pts`,
+                        description: item.description,
+                        actionableSkills: skillItems,
+                    });
+                }
+            });
+
+            // 2. Context Upgrades (Skills listed at ~40% weight -> prove in Experience for 100%)
+            (sec.EXPERIENCE || []).forEach((item, idx) => {
+                if (item.type === 'CONTEXT_UPGRADE') {
+                    list.push({
+                        id: `context-upgrade-${idx}`,
+                        type: 'context',
+                        title: item.title,
+                        badge: `+${item.estimatedGain || 3} pts`,
+                        description: item.description,
+                        contextItems: item.contextItems || [],
+                        example: item.skillsToProve?.length
+                            ? `Weave "${item.skillsToProve.slice(0, 2).join(' & ')}" into a quantified project or work bullet.`
+                            : null
+                    });
+                } else if (item.type === 'QUANTIFY_METRICS') {
+                    const diagnostics = Array.isArray(item.bulletDiagnostics) && item.bulletDiagnostics.length > 0
+                        ? item.bulletDiagnostics
+                        : (item.targetBullets || []).map(text => ({
+                            text,
+                            reasonLabel: 'No measurable metric detected',
+                            fixInstruction: 'Rewrite this bullet starting with a strong action verb and include measurable technical impact.'
+                        }));
+                    list.push({
+                        id: `quantify-bullets-${idx}`,
+                        type: 'metrics',
+                        title: item.title,
+                        badge: `+${item.estimatedGain || 6} pts`,
+                        description: item.description,
+                        bulletDiagnostics: diagnostics,
+                        tip: item.examples?.[0]
+                    });
+                } else if (item.type === 'DOMAIN_CONTEXT') {
+                    list.push({
+                        id: `domain-ctx-${idx}`,
+                        type: 'alignment',
+                        title: item.title,
+                        badge: `+${item.estimatedGain || 4} pts`,
+                        description: item.description
+                    });
+                }
+            });
+
+            // 3. Profile Headline & Portfolio Verification
+            (sec.PROFILE || []).forEach((item, idx) => {
+                list.push({
+                    id: `profile-${idx}`,
+                    type: 'alignment',
+                    title: item.title,
+                    badge: `+${item.estimatedGain || 5} pts`,
+                    description: item.description,
+                    tip: item.suggestedSnippet ? `Suggested Headline: "${item.suggestedSnippet}"` : null
+                });
+            });
+
+            (sec.PROJECTS || []).forEach((item, idx) => {
+                list.push({
+                    id: `projects-${idx}`,
+                    type: 'formatting',
+                    title: item.title,
+                    badge: `+${item.estimatedGain || 3} pts`,
+                    description: item.description
+                });
+            });
+
+            if (list.length > 0) return list;
+        }
+
+        // Fallback before first live diagnostics payload finishes
+        const fallback = [];
         if (Array.isArray(missingKeywords) && missingKeywords.length > 0) {
-            const topMissing = missingKeywords.slice(0, 4);
-            list.push({
+            const topMissing = missingKeywords.slice(0, 5);
+            fallback.push({
                 id: 'missing-keywords',
                 type: 'critical',
                 title: 'Add Missing Critical Skills',
-                badge: `+${Math.min(15, missingKeywords.length * 4)}% Gain`,
-                description: `Your resume is missing target keywords: ${topMissing.join(', ')}. Adding these directly satisfies the ATS keyword parser.`,
-                actionableItems: topMissing,
-                actionLabel: 'Insert Keyword'
+                badge: `+${Math.min(15, topMissing.length * 3)} pts`,
+                description: `Your resume is missing target keywords: ${topMissing.join(', ')}. Click to add directly.`,
+                actionableSkills: topMissing.map(name => ({ name, estimatedGain: 2 }))
             });
         }
 
-        // 2. Quantifiable Outcomes & Metrics
-        list.push({
+        fallback.push({
             id: 'quantifiable-metrics',
             type: 'metrics',
             title: 'Quantify Experience Bullet Points',
-            badge: '+6% Gain',
-            description: 'Top ATS algorithms reward measurable impact. Use numbers, % gains, or scale (e.g. "reduced latency by 45%", "scaled to 10k users").',
-            tip: 'Example: "Engineered cache layer reducing query latency from 120ms to 8ms."'
+            badge: '+6 pts',
+            description: 'Add measurable impact (percentages %, latency drops, scale) and strong action verbs to work bullets.',
+            tip: 'Example: "Engineered Redis caching layer cutting API latency by 38%."'
         });
 
-        // 3. Section Heading Standardisation
-        list.push({
-            id: 'headings-format',
-            type: 'formatting',
-            title: 'Standardize Section Headings',
-            badge: '+4% Gain',
-            description: 'Ensure standard headings: Summary, Technical Skills, Professional Experience, Projects, Education for 100% parsing accuracy.',
-            tip: 'Avoid merged headings like "Skills & Tools" — keep "Technical Skills" distinct.'
-        });
-
-        // 4. Role Title Alignment
-        list.push({
-            id: 'title-alignment',
-            type: 'alignment',
-            title: 'Align Profile with Target Position',
-            badge: '+3% Gain',
-            description: 'Include the target job title in your summary/profile line so recruiters and semantic matchers immediately match candidate intent.',
-            tip: 'Example: "Software Engineer specializing in Python, React, and cloud architectures."'
-        });
-
-        return list;
-    }, [missingKeywords]);
+        return fallback;
+    }, [atsImprovements, missingKeywords]);
 
     useEffect(() => {
         updateScrollButtons();
@@ -745,6 +823,144 @@ export default function ResumeSkillsWindow({
                                             ))}
                                         </div>
                                     )}
+                                </div>
+                            )}
+                        </section>
+                    )}
+
+                    {/* ══════════════════════════════════════════════════════
+                        SUB-WINDOW 4: ATS Optimization Coach (Live Diagnostics & 1-Click AI Fixes)
+                       ══════════════════════════════════════════════════════ */}
+                    {(activeFilter === 'all' || activeFilter === 'improvements') && (
+                        <section className="skills-card-subwindow suggestions-window">
+                            <div
+                                className="subwindow-header"
+                                onClick={() => setIsSuggestionsOpen(prev => !prev)}
+                                title={isSuggestionsOpen ? "Click to collapse window" : "Click to expand window"}
+                            >
+                                <div className="subwindow-header-left">
+                                    <span className="subwindow-icon">✦</span>
+                                    <div className="subwindow-title-group">
+                                        <h3 className="subwindow-title">ATS Optimization Coach</h3>
+                                        <span className="subwindow-counter">
+                                            {suggestionsList.length} Actionable Boost{suggestionsList.length === 1 ? '' : 's'}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="subwindow-header-right">
+                                    <button
+                                        type="button"
+                                        className={`subwindow-dropdown-btn ${isSuggestionsOpen ? 'is-open' : 'is-closed'}`}
+                                        onClick={(e) => { e.stopPropagation(); setIsSuggestionsOpen(prev => !prev); }}
+                                        title={isSuggestionsOpen ? "Collapse section" : "Expand section"}
+                                        aria-label={isSuggestionsOpen ? "Collapse ATS Coach Window" : "Expand ATS Coach Window"}
+                                    >
+                                        <svg className="dropdown-chevron-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+                                            <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {isSuggestionsOpen && (
+                                <div className="suggestions-scroll-area">
+                                    <div className="score-projection-banner">
+                                        <div className="projection-left">
+                                            <span className="projection-label">Projected ATS Impact</span>
+                                            <div className="projection-scores">
+                                                <span className="score-current">{atsScore}%</span>
+                                                <span className="score-arrow">→</span>
+                                                <span className="score-potential">{potentialScore}%</span>
+                                            </div>
+                                        </div>
+                                        <span className="projection-gain-pill">
+                                            {scoreGainPotential > 0 ? `+${scoreGainPotential} pts upside` : 'Well Optimized'}
+                                        </span>
+                                    </div>
+
+                                    <div className="suggestions-cards-list">
+                                        {suggestionsList.map((card) => (
+                                            <article key={card.id} className={`suggestion-card suggestion-${card.type}`}>
+                                                <div className="suggestion-card-header">
+                                                    <span className="suggestion-card-title">{card.title}</span>
+                                                    {card.badge && (
+                                                        <span className="suggestion-gain-badge">{card.badge}</span>
+                                                    )}
+                                                </div>
+                                                <p className="suggestion-card-desc">{card.description}</p>
+
+                                                {Array.isArray(card.actionableSkills) && card.actionableSkills.length > 0 && (
+                                                    <div className="suggestion-action-chips">
+                                                        {card.actionableSkills.map((sk) => (
+                                                            <button
+                                                                key={sk.name}
+                                                                type="button"
+                                                                className="suggestion-keyword-btn"
+                                                                onClick={() => onInsertKeyword && onInsertKeyword(sk.name)}
+                                                                title={`Insert "${sk.name}" (+${sk.estimatedGain || 1} pts)`}
+                                                            >
+                                                                <span className="kw-plus">+</span>
+                                                                <span>{sk.name}</span>
+                                                                {sk.estimatedGain > 0 && (
+                                                                    <span className="kw-delta">+{sk.estimatedGain}</span>
+                                                                )}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+
+                                                {Array.isArray(card.contextItems) && card.contextItems.length > 0 && (
+                                                    <div className="suggestion-context-chips">
+                                                        {card.contextItems.map((cx) => (
+                                                            <span key={cx.name} className="context-upgrade-pill" title={cx.suggestion}>
+                                                                {cx.name}: {cx.currentCreditPct}% → 100% (+{cx.estimatedGain} pts)
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+
+                                                {Array.isArray(card.bulletDiagnostics) && card.bulletDiagnostics.length > 0 && (
+                                                    <div className="suggestion-bullets-list">
+                                                        {card.bulletDiagnostics.slice(0, 3).map((b, bIdx) => {
+                                                            const bKey = `${card.id}-bullet-${bIdx}`;
+                                                            const isFixing = fixingKey === bKey;
+                                                            return (
+                                                                <div key={bKey} className="suggestion-bullet-row">
+                                                                    <div className="bullet-row-body">
+                                                                        <span className="bullet-issue-meta">{b.reasonLabel}</span>
+                                                                        <p className="bullet-snippet-text">“{b.text}”</p>
+                                                                    </div>
+                                                                    {onFixWithAi && (
+                                                                        <button
+                                                                            type="button"
+                                                                            className="fix-with-ai-btn"
+                                                                            disabled={Boolean(fixingKey)}
+                                                                            onClick={() => onFixWithAi({
+                                                                                key: bKey,
+                                                                                targetText: b.text,
+                                                                                instruction: b.fixInstruction,
+                                                                                action: 'make_ats'
+                                                                            })}
+                                                                        >
+                                                                            {isFixing ? 'Drafting…' : '✨ Fix with AI'}
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+
+                                                {(card.tip || card.example) && (
+                                                    <div className="suggestion-example-tip">
+                                                        <span className="tip-tag">TIP</span>
+                                                        <span className="tip-text">{card.tip || card.example}</span>
+                                                    </div>
+                                                )}
+                                            </article>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
                         </section>

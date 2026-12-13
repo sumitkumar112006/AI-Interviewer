@@ -4,6 +4,7 @@ const crypto = require('crypto')
 const { parseResumeLinks, formatExtractedLinksForPrompt } = require('../services/linkExtractor.js')
 const { calculateATSScore } = require('../services/atsScorer.js')
 const { calculateAtsMatchScore } = require('../services/ats/atsEngine')
+const { extractATSImprovements } = require('../services/ats/atsImprovementExtractor')
 const { generateInterviewReport, generateResumePfd, generateResumeHtml, rewriteResumeSection, extractSkillsFromResumeHtml, getAIStatus } = require('../services/ai.service')
 const interviewReportModle = require('../models/interviewReport.model')
 const interviewReportModel = require('../models/interviewReport.model')
@@ -14,6 +15,12 @@ const { getCache, setCache, deleteCache } = require('../services/redis.service')
 const { processReportSkills, aggregateSkillAnalytics, compareResumeSkillsDiff } = require('../services/skills.service')
 const { getUserGenCredits } = require('../middleware/rateLimiter.middleware')
 const { invalidateChunkCache, invalidateRoadmapChunkCache, invalidateJdChunkCache } = require('../ai-assistant')
+const { resolveResumeTemplate } = require('../constants/resumeTemplates')
+const {
+    compressProfilePhoto,
+    uploadResumeImageToSupabase,
+    deleteResumeImageFromSupabase,
+} = require('../services/imageStorage.service')
 
 function isValidResumeHtmlContent(html) {
     if (!html || typeof html !== 'string') return false;
@@ -111,6 +118,7 @@ async function generateInterviewReportController(req, res, next) {
 
         const { jobDescription } = req.body;
         const userPlan = (req.user?.plan || "free").toLowerCase();
+        const resumeTemplate = resolveResumeTemplate(req.body?.resumeTemplate);
 
         // 3. Create Job document in MongoDB
         const job = await JobModel.create({
@@ -126,7 +134,8 @@ async function generateInterviewReportController(req, res, next) {
                 rawLinks,
                 selfDescription: effectiveSelfDescription,
                 jobDescription,
-                userPlan
+                userPlan,
+                resumeTemplate
             }
         });
 
@@ -172,7 +181,10 @@ async function getInterviewReportByIdController(req, res, next) {
             // Validate cached data doesn't contain corrupted ObjectId resume
             if (isValidResumeHtmlContent(cachedReport?.generatedResumeHtml)) {
                 return res.status(200).json({
-                    interviewReport: cachedReport
+                    interviewReport: {
+                        ...cachedReport,
+                        resumeTemplate: resolveResumeTemplate(cachedReport.resumeTemplate)
+                    }
                 })
             }
             // If cached report was corrupted, purge cache and reload from DB
@@ -191,6 +203,11 @@ async function getInterviewReportByIdController(req, res, next) {
             return res.status(404).json({
                 message: "Interview report not found"
             })
+        }
+
+        // Preserve legacy DB resumes under 'default' template
+        if (!interviewReport.resumeTemplate) {
+            interviewReport.resumeTemplate = resolveResumeTemplate(interviewReport.resumeTemplate);
         }
 
         // Auto-heal corrupted document: if generatedResumeHtml or resume is a raw ObjectId, clear it
@@ -291,10 +308,10 @@ async function getAllInterviewReportController(req, res, next) {
         const forceRefresh = req.query.refresh === 'true'
 
         // Check if server-side pagination or search is requested
-        const isPaginated = req.query.limit !== undefined || 
-                            req.query.page !== undefined || 
-                            req.query.cursor !== undefined || 
-                            (typeof req.query.search === 'string' && req.query.search.trim() !== '');
+        const isPaginated = req.query.limit !== undefined ||
+            req.query.page !== undefined ||
+            req.query.cursor !== undefined ||
+            (typeof req.query.search === 'string' && req.query.search.trim() !== '');
 
         if (isPaginated) {
             const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
@@ -551,9 +568,20 @@ async function generateResumePdfController(req, res, next) {
             })
         }
 
+        // Preserve legacy DB resumes under 'default' template
+        if (!interviewReport.resumeTemplate) {
+            interviewReport.resumeTemplate = resolveResumeTemplate(interviewReport.resumeTemplate);
+        }
+
+        const requestedTemplate = req.body?.resumeTemplate !== undefined
+            ? resolveResumeTemplate(req.body.resumeTemplate)
+            : resolveResumeTemplate(interviewReport.resumeTemplate);
+
         // If HTML already exists, is healthy, and force regeneration is not requested, return saved report as-is
         if (isValidResumeHtmlContent(interviewReport.generatedResumeHtml) && !forceRegenerate) {
-            return res.status(200).json({ interviewReport, genCredits: req.genCredits })
+            const safeReport = interviewReport.toObject ? interviewReport.toObject() : { ...interviewReport };
+            safeReport.resumeTemplate = resolveResumeTemplate(safeReport.resumeTemplate);
+            return res.status(200).json({ interviewReport: safeReport, genCredits: req.genCredits })
         }
 
         // 1. Check for active pending/processing job for this specific report
@@ -584,7 +612,8 @@ async function generateResumePdfController(req, res, next) {
             input: {
                 interviewReportId,
                 userPlan,
-                forceRegenerate
+                forceRegenerate,
+                resumeTemplate: requestedTemplate
             }
         });
 
@@ -632,6 +661,10 @@ async function deleteReportById(req, res, next) {
             })
         }
 
+        if (deleteReport.profilePhotoPath) {
+            deleteResumeImageFromSupabase(deleteReport.profilePhotoPath).catch(() => {});
+        }
+
         await deleteCache(
             `cache:report:${interviewReportId}:${req.user.id}`,
             `cache:reports:user:${req.user.id}`
@@ -660,8 +693,8 @@ async function updateResumeHtmlController(req, res, next) {
         }
 
         if (!isValidResumeHtmlContent(generatedResumeHtml)) {
-            return res.status(400).json({ 
-                message: "Valid resume content is required to update resume. Empty content or database IDs are not allowed." 
+            return res.status(400).json({
+                message: "Valid resume content is required to update resume. Empty content or database IDs are not allowed."
             });
         }
 
@@ -702,7 +735,11 @@ async function updateResumeHtmlController(req, res, next) {
 
         if (savedResumeText && jdText) {
             try {
-                const atsResult = await calculateAtsMatchScore({ resume: savedResumeText, jobDescription: jdText });
+                const atsResult = await calculateAtsMatchScore({
+                    resume: savedResumeText,
+                    jobDescription: jdText,
+                    jdKeywords: existingReport.jdKeywords || []
+                });
                 if (typeof atsResult?.overallScore === 'number') {
                     dynamicScore = atsResult.overallScore;
                     atsBreakdown = atsResult.breakdown;
@@ -721,8 +758,18 @@ async function updateResumeHtmlController(req, res, next) {
             current: comparison.currentSkills,
             currentSkills: comparison.currentSkills,
             matchScore: dynamicScore,
-            atsScoreBreakdown: atsBreakdown
+            atsScoreBreakdown: atsBreakdown,
+            resumeTemplate: req.body?.resumeTemplate !== undefined
+                ? resolveResumeTemplate(req.body.resumeTemplate)
+                : resolveResumeTemplate(existingReport.resumeTemplate)
         };
+
+        if (typeof req.body?.profilePhotoUrl === 'string') {
+            const trimmedUrl = req.body.profilePhotoUrl.trim();
+            if (!trimmedUrl || /^https:\/\//i.test(trimmedUrl)) {
+                updateData.profilePhotoUrl = trimmedUrl;
+            }
+        }
 
         const report = await interviewReportModel.findByIdAndUpdate(
             interviewReportId,
@@ -981,7 +1028,11 @@ async function calculateResumeAtsScoreController(req, res, next) {
             return res.status(400).json({ message: "Resume content is required to calculate ATS score" });
         }
 
-        const atsResult = await calculateAtsMatchScore({ resume: rawInput, jobDescription: jdText });
+        const atsResult = await calculateAtsMatchScore({
+            resume: rawInput,
+            jobDescription: jdText,
+            jdKeywords: report.jdKeywords || []
+        });
         const dynamicScore = atsResult.overallScore;
 
         const updateDoc = {
@@ -998,6 +1049,21 @@ async function calculateResumeAtsScoreController(req, res, next) {
             updateDoc
         );
 
+        // Compute local ATS improvement diagnostics + delta previews reusing existing atsResult (0 LLM calls)
+        let improvements = null;
+        try {
+            improvements = await extractATSImprovements({
+                resume: rawInput,
+                jobDescription: jdText,
+                jdKeywords: report.jdKeywords || [],
+                originalResume: report.resume || null,
+                existingAtsResult: atsResult,
+                options: { skipEmbeddings: true }
+            });
+        } catch (impErr) {
+            console.warn("calculateResumeAtsScoreController improvements notice:", impErr.message);
+        }
+
         // Invalidate both report detail cache and user recent reports list cache in a single atomic DEL
         const cacheKey = `cache:report:${interviewReportId}:${userIdStr}`;
         await deleteCache(cacheKey, `cache:reports:user:${userIdStr}`);
@@ -1006,10 +1072,145 @@ async function calculateResumeAtsScoreController(req, res, next) {
             success: true,
             matchScore: dynamicScore,
             breakdown: atsResult.breakdown,
-            suggestions: atsResult.suggestions || []
+            suggestions: atsResult.suggestions || [],
+            improvements
         });
     } catch (error) {
         console.error("calculateResumeAtsScoreController error:", error.message);
+        next(error);
+    }
+}
+
+/**
+ * @route POST /api/interview/resume/ats-improvements/:interviewReportId
+ * @description Extracts actionable ATS improvement diagnostics, context upgrades, weak bullet diagnostics,
+ *              and deterministic score gain deltas without calling any LLM.
+ * @access private
+ */
+async function getResumeAtsImprovementsController(req, res, next) {
+    try {
+        const { interviewReportId } = req.params;
+        if (!mongoose.isValidObjectId(interviewReportId)) {
+            return res.status(400).json({ message: "Invalid interview report id." });
+        }
+
+        const userIdStr = req.user.id || req.user._id?.toString();
+        const userObjectId = mongoose.Types.ObjectId.isValid(userIdStr) ? new mongoose.Types.ObjectId(userIdStr) : userIdStr;
+
+        const query = { _id: interviewReportId };
+        if (req.user?.role !== 'admin') {
+            query.$or = [{ user: userObjectId }, { user: userIdStr }];
+        }
+
+        const report = await interviewReportModel.findOne(query);
+        if (!report) {
+            return res.status(404).json({ message: "Interview report not found" });
+        }
+
+        const rawInput = req.body?.resumeHtml || req.body?.resumeText || report.generatedResumeHtml || report.resume || '';
+        const resumeText = extractPlainTextFromResume(rawInput);
+        const jdText = report.jobDescription || '';
+
+        if (!resumeText || !jdText) {
+            return res.status(400).json({ message: "Resume and job description content are required." });
+        }
+
+        const improvements = await extractATSImprovements({
+            resume: rawInput,
+            jobDescription: jdText,
+            jdKeywords: report.jdKeywords || [],
+            originalResume: report.resume || null,
+            options: { skipEmbeddings: true }
+        });
+
+        return res.status(200).json({
+            success: true,
+            improvements
+        });
+    } catch (error) {
+        console.error("getResumeAtsImprovementsController error:", error.message);
+        next(error);
+    }
+}
+
+/**
+ * @route POST /api/interview/resume/photo/:interviewReportId?
+ * @description Compresses uploaded photo (80-90%+ via sharp WebP), stores in Supabase Storage,
+ *              and persists profilePhotoUrl + profilePhotoPath in MongoDB when interviewReportId is given.
+ */
+async function uploadResumePhotoController(req, res, next) {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ message: 'Please select an image file to upload.' });
+        }
+
+        const interviewReportId = req.params?.interviewReportId || req.body?.interviewReportId || null;
+        const userIdStr = req.user.id || req.user._id?.toString();
+        const userObjectId = mongoose.Types.ObjectId.isValid(userIdStr) ? new mongoose.Types.ObjectId(userIdStr) : userIdStr;
+
+        let existingReport = null;
+        if (interviewReportId) {
+            if (!mongoose.isValidObjectId(interviewReportId)) {
+                return res.status(400).json({ message: 'Invalid interview report id.' });
+            }
+
+            const query = { _id: interviewReportId };
+            if (req.user?.role !== 'admin') {
+                query.$or = [{ user: userObjectId }, { user: userIdStr }];
+            }
+
+            existingReport = await interviewReportModel.findOne(query);
+            if (!existingReport) {
+                return res.status(404).json({ message: 'Interview report not found.' });
+            }
+        }
+
+        // 1. Compress image (target 80-90%+ reduction) using Sharp
+        const compressed = await compressProfilePhoto(req.file.buffer);
+
+        // 2. Upload compressed WebP to Supabase Storage
+        const { publicUrl, storagePath } = await uploadResumeImageToSupabase({
+            buffer: compressed.buffer,
+            contentType: compressed.contentType,
+            ext: compressed.ext,
+            userId: userIdStr,
+            interviewReportId: existingReport ? existingReport._id.toString() : 'editor-draft',
+        });
+
+        // 3. Persist image URL + path in MongoDB on this resume report and clean up old uploaded photo
+        if (existingReport) {
+            const oldStoragePath = existingReport.profilePhotoPath;
+            await interviewReportModel.updateOne(
+                { _id: existingReport._id },
+                {
+                    profilePhotoUrl: publicUrl,
+                    profilePhotoPath: storagePath,
+                }
+            );
+
+            if (oldStoragePath && oldStoragePath !== storagePath) {
+                deleteResumeImageFromSupabase(oldStoragePath).catch(() => {});
+            }
+
+            await deleteCache(
+                `cache:report:${interviewReportId}:${userIdStr}`,
+                `cache:reports:user:${userIdStr}`
+            );
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Photo compressed and uploaded successfully.',
+            imageUrl: publicUrl,
+            storagePath,
+            originalBytes: compressed.originalBytes,
+            compressedBytes: compressed.compressedBytes,
+            savedPercent: compressed.savedPercent,
+            width: compressed.width,
+            height: compressed.height,
+        });
+    } catch (error) {
+        console.error('uploadResumePhotoController error:', error.message);
         next(error);
     }
 }
@@ -1022,9 +1223,11 @@ module.exports = {
     generateResumePdfController,
     deleteReportById,
     updateResumeHtmlController,
+    uploadResumePhotoController,
     updateInterviewProgressController,
     rewriteResumeSectionController,
     getAiModelInfoController,
     getResumeSkillsComparisonController,
-    calculateResumeAtsScoreController
-}
+    calculateResumeAtsScoreController,
+    getResumeAtsImprovementsController
+}

@@ -45,9 +45,11 @@ function htmlToPlainText(html = '') {
  * Infer education level from resume text.
  */
 function extractHighestDegree(text = '') {
-    const lower = text.toLowerCase();
+    // Strip millisecond latencies (e.g. "< 1 ms", "200ms") so "ms" never matches Master of Science (M.S.)
+    const sanitized = text.replace(/\b\d+(?:\.\d+)?\s*ms\b/gi, ' ');
+    const lower = sanitized.toLowerCase();
     if (/\b(ph\.?d|doctorate)\b/i.test(lower)) return 'PHD';
-    if (/\b(master'?s|m\.?tech|m\.?s|m\.?c\.?a)\b/i.test(lower)) return 'MASTER';
+    if (/\b(master'?s|master\s+of|m\.?tech|m\.sc|m\.?c\.?a|mba)\b/i.test(lower) || /\bM\.S\.?(?:\s+in\b|\b)/.test(sanitized)) return 'MASTER';
     if (/\b(bachelor'?s|b\.?tech|b\.?e|b\.?s|b\.?c\.?a|undergraduate)\b/i.test(lower)) return 'BACHELOR';
     return 'DIPLOMA';
 }
@@ -66,20 +68,65 @@ function inferSeniority(text = '', years = 0) {
 }
 
 /**
- * Infer total years of experience from date ranges in the resume.
+ * Infer total years of experience ONLY from work experience lines (ignoring Education/Projects/Certs)
+ * plus explicit "X+ years of experience" claims, handling "Present"/"Current" properly.
  */
-function estimateYearsOfExperience(text = '') {
-    const yearMatches = text.match(/\b(20\d\d|19\d\d)\b/g);
-    if (!yearMatches || yearMatches.length < 2) return 1;
+function estimateYearsOfExperience(workExpText = '', fullResumeText = '', internshipText = '') {
+    const currentYear = new Date().getFullYear();
+    const combinedExplicitSource = `${workExpText}\n${fullResumeText}`;
 
-    const years = yearMatches.map(y => parseInt(y, 10)).filter(y => y >= 1990 && y <= new Date().getFullYear());
-    if (years.length < 2) return 1;
+    let explicitYears = 0;
+    const explicitRx = /(?:over|more\s+than|at\s+least)?\s*(\d{1,2})\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:hands-on\s+|practical\s+|industry\s+|software\s+|relevant\s+)?experience\b/gi;
+    let expMatch;
+    while ((expMatch = explicitRx.exec(combinedExplicitSource)) !== null) {
+        const val = parseInt(expMatch[1], 10);
+        if (val > explicitYears && val <= 30) explicitYears = val;
+    }
 
-    const minYear = Math.min(...years);
-    const maxYear = Math.max(...years);
-    const span = maxYear - minYear;
+    // Parse date spans strictly inside work experience lines (never Education graduation years)
+    const targetText = workExpText && workExpText.trim().length > 0 ? workExpText : '';
+    const dateRangeYears = [];
 
-    return Math.max(0, Math.min(25, span));
+    if (targetText) {
+        // Explicit ranges like "2019 - Present" or "Jan 2020 - Dec 2023"
+        const rangeRx = /\b(19\d\d|20\d\d)\b\s*(?:-|–|—|to)\s*\b(19\d\d|20\d\d|present|current|now)\b/gi;
+        let rm;
+        while ((rm = rangeRx.exec(targetText)) !== null) {
+            const startY = parseInt(rm[1], 10);
+            const endRaw = rm[2].toLowerCase();
+            const endY = (endRaw === 'present' || endRaw === 'current' || endRaw === 'now')
+                ? currentYear
+                : parseInt(rm[2], 10);
+            if (startY >= 1990 && endY >= startY && endY <= currentYear + 1) {
+                dateRangeYears.push(startY, Math.min(currentYear, endY));
+            }
+        }
+
+        if (dateRangeYears.length === 0) {
+            const yearMatches = targetText.match(/\b(19\d\d|20\d\d)\b/g);
+            if (yearMatches) {
+                yearMatches.forEach(y => {
+                    const num = parseInt(y, 10);
+                    if (num >= 1990 && num <= currentYear) dateRangeYears.push(num);
+                });
+                if (/\b(?:present|current)\b/i.test(targetText) && dateRangeYears.length > 0) {
+                    dateRangeYears.push(currentYear);
+                }
+            }
+        }
+    }
+
+    let computedSpan = 0;
+    if (dateRangeYears.length >= 2) {
+        computedSpan = Math.max(...dateRangeYears) - Math.min(...dateRangeYears);
+        if (computedSpan === 0 && dateRangeYears.length >= 2) computedSpan = 0.5;
+    } else if (dateRangeYears.length === 1 && targetText.trim().length > 25) {
+        computedSpan = 0.5;
+    } else if (internshipText && internshipText.trim().length > 20) {
+        computedSpan = 0.5;
+    }
+
+    return Math.max(0, Math.min(25, Math.max(computedSpan, explicitYears)));
 }
 
 /**
@@ -126,8 +173,11 @@ function evaluateAtsCompatibility(rawText = '', rawHtml = '') {
  * @param {string} resumeInput - Raw plain text or HTML
  * @returns {Object} Structured resume data
  */
-function parseResume(resumeInput = '') {
+function parseResume(resumeInput = '', extraKeywords = []) {
     const isHtml = /<[a-z][\s\S]*>/i.test(resumeInput);
+    const normalizedExtraKeywords = Array.isArray(extraKeywords)
+        ? [...new Set(extraKeywords.map(k => String(k || '').trim()).filter(k => k.length >= 2))]
+        : [];
     return tracer.startActiveSpan('kivi.resume.parse', {
         attributes: {
             'kivi.operation.type': 'resume_parse',
@@ -140,19 +190,28 @@ function parseResume(resumeInput = '') {
 
     const lines = plainText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const evidenceList = [];
+    const evidenceBullets = [];
     const projects = [];
+    const workExpLines = [];
+    const internshipLines = [];
+    const summaryLines = [];
 
     let currentSection = 'SUMMARY';
     let currentTier = 'SUMMARY';
 
     for (const line of lines) {
-        // Detect section changes
+        // Detect section changes only on clean standalone heading lines (prevents bullets like "Technical Projects: ..." or "Skills used: React" from downgrading work experience tier)
         let detectedTier = null;
-        for (const [tier, rx] of Object.entries(SECTION_PATTERNS)) {
-            // Check if line looks like a header (short, matches section keyword)
-            if (line.length < 40 && rx.test(line)) {
-                detectedTier = tier;
-                break;
+        const looksLikeBullet = /^[•\-\*\d+\.]\s*/.test(line) && !/^\d+\.\s+[A-Z]/.test(line);
+        const hasColonBody = /:/.test(line) && line.split(':')[1].trim().length > 10;
+        const endsWithSentenceDot = /\.$/.test(line);
+
+        if (!looksLikeBullet && !hasColonBody && !endsWithSentenceDot && line.length < 38) {
+            for (const [tier, rx] of Object.entries(SECTION_PATTERNS)) {
+                if (rx.test(line)) {
+                    detectedTier = tier;
+                    break;
+                }
             }
         }
 
@@ -162,9 +221,29 @@ function parseResume(resumeInput = '') {
             continue;
         }
 
+        if (currentTier === 'PROFESSIONAL_EXP') workExpLines.push(line);
+        else if (currentTier === 'INTERNSHIP') internshipLines.push(line);
+        else if (currentTier === 'SUMMARY') summaryLines.push(line);
+
         // Project tracking
         if (currentTier === 'PROJECT' && line.length > 5 && line.length < 80 && !line.startsWith('•')) {
             projects.push(line);
+        }
+
+        // Capture full bullet statements for semantic RESPONSIBILITY matching
+        const cleanFullLine = line.replace(/^[•\-\*\s]+/, '').trim();
+        if (
+            (currentTier === 'PROFESSIONAL_EXP' || currentTier === 'INTERNSHIP' || currentTier === 'PROJECT') &&
+            cleanFullLine.length >= 25 &&
+            cleanFullLine.length <= 240
+        ) {
+            evidenceBullets.push({
+                name: cleanFullLine,
+                rawText: cleanFullLine,
+                section: currentSection,
+                contextTier: currentTier,
+                isBullet: true
+            });
         }
 
         // Tokenize potential skills / tokens from bullet points or skill lines
@@ -182,24 +261,28 @@ function parseResume(resumeInput = '') {
             });
         }
 
-        // Also scan line for known technologies from TECH_CATALOG embedded in natural prose
+        // Also scan line for known technologies from TECH_CATALOG + custom JD keywords embedded in natural prose
+        const catalogSkills = new Set(normalizedExtraKeywords);
         for (const skills of Object.values(TECH_CATALOG)) {
             for (const skill of skills) {
-                const escaped = skill.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
-                const rx = new RegExp(`(?:^|[\\s,.;:()/"'|•·-])${escaped}(?:$|[\\s,.;:()/"'|•·-])`, 'i');
-                if (rx.test(line)) {
-                    evidenceList.push({
-                        name: skill,
-                        rawText: line,
-                        section: currentSection,
-                        contextTier: currentTier
-                    });
-                }
+                catalogSkills.add(skill);
+            }
+        }
+        for (const skill of catalogSkills) {
+            const escaped = skill.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+            const rx = new RegExp(`(?:^|[\\s,.;:()/"'|•·-])${escaped}(?:$|[\\s,.;:()/"'|•·-])`, 'i');
+            if (rx.test(line)) {
+                evidenceList.push({
+                    name: skill,
+                    rawText: line,
+                    section: currentSection,
+                    contextTier: currentTier
+                });
             }
         }
     }
 
-    const totalYearsExp = estimateYearsOfExperience(plainText);
+    const totalYearsExp = estimateYearsOfExperience(workExpLines.join('\n'), summaryLines.join('\n'), internshipLines.join('\n'));
     const highestDegree = extractHighestDegree(plainText);
     const seniorityLevel = inferSeniority(plainText, totalYearsExp);
     const atsFormattingScore = evaluateAtsCompatibility(plainText, rawHtml);
@@ -208,6 +291,7 @@ function parseResume(resumeInput = '') {
             return {
                 plainText,
                 evidenceList,
+                evidenceBullets,
                 totalYearsExp,
                 education: { highestDegree },
                 seniorityLevel,
